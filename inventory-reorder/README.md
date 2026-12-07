@@ -6,8 +6,9 @@ A retailer wants to know when to reorder a product to avoid both stockouts and o
 
 ## Folder layout
 
-| Folder | What goes in it |
+| Folder or file | What goes in it |
 |---|---|
+| `framing-notes.md` | Step 1: decomposition, decisions and assumptions |
 | `design/` | Pseudocode or flowchart, written **before** any code |
 | `data/` | The simulated 90-day demand series, and how it was generated |
 | `results/` | Simulation output: stockout days and average inventory for each policy |
