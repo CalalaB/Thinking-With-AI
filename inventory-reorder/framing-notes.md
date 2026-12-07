@@ -31,7 +31,7 @@ Surfside Supply Co. daily demand workbook (`SA3_Case3_InventoryDemand.xlsx`), pr
 | Average inventory | Mean end-of-day stock across the 90 days |
 | Opening state | 120 units on hand, nothing on order |
 | Order quantity | At least 50 units (supplier minimum) |
-| Storage limit (400 units) | Only test policies where a delivery can never push stock on hand over 400 |
+| Storage limit (400 units) | Only test policies where a delivery can never push stock on hand over 400; the condition is ROP + Q ≤ 400 (ROP = reorder point, Q = order quantity) |
 | Orders after day 85 | Still counted as placed (including their order cost), even though the stock arrives after day 90 |
 | Costs | Report total cost as well as stockout days and average inventory: holding $0.04/unit/day on end-of-day stock, $60 per order, $18 per lost unit |
 | Expected demand | Not used by the policy; the store does not know it in advance |
