@@ -58,3 +58,14 @@ Surfside Supply Co. daily demand workbook (`SA3_Case3_InventoryDemand.xlsx`), pr
 **Why not constraint satisfaction:** constraint satisfaction finds a solution that satisfies a set of conditions. The 400-unit limit only restricts which policies are tested; the main objective is to simulate inventory behaviour and measure stockout days and average inventory.
 
 **Why time-stepped rather than discrete-event:** inventory is reviewed once per day and demand is recorded daily. Deliveries arrive in the morning and orders are placed in the evening, so all relevant events happen at day boundaries. An event-driven simulation would jump between individual events but adds nothing here, because nothing meaningful happens between those boundaries; time-stepped is a better fit and avoids unnecessary complexity.
+
+## Choosing the best policy
+
+Each policy in the grid is run on the core 90-day demand and on 100 extra 90-day demand samples drawn from the dataset's stated distribution (Poisson with the weekday means). The method and seeds will be disclosed.
+
+1. A policy qualifies if it has no more than 3 stockout days in at least 90 of the 100 extra runs. The 3-day threshold (about 3.3% of days) is my own choice, not set by the brief: it prioritises product availability and stops the search from choosing a policy that keeps stock low by often turning customers away. Counting the runs that meet it, rather than averaging, avoids hiding runs with many more stockouts.
+2. Among qualifying policies, the best is the one with the lowest average inventory, averaged across the 100 runs.
+3. Ties: fewer average stockout days across the runs wins, then the lower reorder point.
+4. If no policy qualifies, the program reports that none meets the requirement rather than choosing one that breaks it.
+
+Results on the core 90 days are reported for every policy, as the brief asks, but do not decide the winner on their own. Total cost is reported but not used to choose the winner, because it would add a third objective and need a weighting between stockout and holding costs.
