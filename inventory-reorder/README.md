@@ -12,6 +12,7 @@ A retailer wants to know when to reorder a product to avoid both stockouts and o
 | `design/` | Pseudocode or flowchart, written **before** any code |
 | `data/` | The simulated 90-day demand series, and how it was generated |
 | `results/` | Simulation output: stockout days and average inventory for each policy |
+| `ai-collaboration-log.md` | Every meaningful AI use, logged as the work happens |
 
 Python files will be added here as the prototype is built.
 
