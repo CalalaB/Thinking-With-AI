@@ -41,3 +41,20 @@ Surfside Supply Co. daily demand workbook (`SA3_Case3_InventoryDemand.xlsx`), pr
 - Ending inventory, which becomes the next day's starting inventory
 - Outstanding orders, each with its quantity and arrival day (more than one can be open at once)
 - Running totals: stockout days, end-of-day stock, number of orders, costs
+
+## Computational thinking pattern
+
+**Classification:** a discrete-time simulation combined with a brute-force policy search. The simulation applies predefined inventory rules over 90 days, while the search tests different reorder-point and order-quantity combinations. The 400-unit maximum is a constraint used to filter out invalid policies.
+
+**Policies tested:** a grid of combinations rather than two or three. Reorder points from 40 to 200 in steps of 10; order quantities of at least 50 units that satisfy ROP + Q ≤ 400.
+
+**Why simulation:**
+- The computer applies predefined rules (reorder point and order quantity), simulates 90 days and reports the results; each run is not searching for an optimal answer.
+- Demand is random and follows a weekly pattern, so future inventory and stockouts are hard to predict with one fixed formula.
+- Formulas such as Economic Order Quantity (EOQ) estimate an ideal order quantity from assumptions about demand and costs, but don't directly capture this dataset's changing daily demand, weekly pattern, lost sales, 400-unit cap or 50-unit minimum order. Simulation models these conditions and compares how policies actually perform under the same demand.
+
+**Why not greedy:** greedy algorithms make the best immediate choice at each step (Case 2 picks the nearest stop each time). This model isn't choosing the best option each day; it follows predetermined ordering rules and observes how they perform over time.
+
+**Why not constraint satisfaction:** constraint satisfaction finds a solution that satisfies a set of conditions. The 400-unit limit only restricts which policies are tested; the main objective is to simulate inventory behaviour and measure stockout days and average inventory.
+
+**Why time-stepped rather than discrete-event:** inventory is reviewed once per day and demand is recorded daily. Deliveries arrive in the morning and orders are placed in the evening, so all relevant events happen at day boundaries. An event-driven simulation would jump between individual events but adds nothing here, because nothing meaningful happens between those boundaries; time-stepped is a better fit and avoids unnecessary complexity.
