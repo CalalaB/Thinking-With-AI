@@ -23,9 +23,11 @@ def simulate(demand, rop, q, opening_stock=OPENING_STOCK,
                      the morning of day d + lead_time
 
     Returns a dictionary with stockout_days, avg_inventory, total_cost
-    and orders_placed.
+    and orders_placed. Raises ValueError if demand is empty.
     """
     n = len(demand)
+    if n == 0:
+        raise ValueError("demand must contain at least one day")
     on_hand = opening_stock
     pipeline = []      # orders on their way, each as (arrival_day, quantity)
     stockout_days = 0
