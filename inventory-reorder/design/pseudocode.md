@@ -2,11 +2,13 @@
 
 Written before any code (Step 2). Follows the decisions in `../framing-notes.md`.
 
+Revised 8 Dec before coding: SIMULATE takes opening stock and lead time as inputs (defaults 120 and 5) and loops over however many days the demand list has, so tests can use short made-up demand lists.
+
 ## Constants (from the dataset's Parameters sheet)
 
 ```
-OPENING_STOCK   = 120      units on hand at the start of day 1, nothing on order
-LEAD_TIME       = 5        days
+OPENING_STOCK   = 120      default units on hand at the start of day 1, nothing on order
+LEAD_TIME       = 5        default days from order to delivery
 DAYS            = 90
 MIN_ORDER       = 50       units
 STORAGE_LIMIT   = 400      units
@@ -22,11 +24,12 @@ WEEKDAY_MEANS   = Mon 14, Tue 13, Wed 14, Thu 16, Fri 20, Sat 26, Sun 22
 ## Algorithm 1: Simulate one policy over 90 days
 
 ```
-FUNCTION SIMULATE(demand[1..90], ROP, Q)
- 1: on_hand ← OPENING_STOCK
+FUNCTION SIMULATE(demand[1..n], ROP, Q, opening_stock = OPENING_STOCK, lead_time = LEAD_TIME)
+ 0: n ← number of days in demand                          ▹ 90 for the dataset; fewer in tests
+ 1: on_hand ← opening_stock
  2: pipeline ← empty list of (arrival_day, quantity)
  3: stockout_days ← 0, lost_units ← 0, orders_placed ← 0, total_end_stock ← 0
- 4: for day ← 1 to DAYS do
+ 4: for day ← 1 to n do
  5:     for each order in pipeline do                         ▹ morning deliveries
  6:         if order.arrival_day = day then
  7:             on_hand ← on_hand + order.quantity
@@ -43,11 +46,11 @@ FUNCTION SIMULATE(demand[1..90], ROP, Q)
 18:     total_end_stock ← total_end_stock + on_hand             ▹ end-of-day stock
 19:     position ← on_hand + sum of quantities in pipeline      ▹ inventory position
 20:     if position ≤ ROP then                                  ▹ evening review: at most one order per evening
-21:         add (day + LEAD_TIME, Q) to pipeline                ▹ counts even if it arrives after day 90
+21:         add (day + lead_time, Q) to pipeline                ▹ counts even if it arrives after day n
 22:         orders_placed ← orders_placed + 1
 23:     end if
 24: end for
-25: avg_inventory ← total_end_stock / DAYS
+25: avg_inventory ← total_end_stock / n
 26: total_cost ← total_end_stock × HOLDING_COST
                  + orders_placed × ORDER_COST
                  + lost_units × LOST_SALE_COST

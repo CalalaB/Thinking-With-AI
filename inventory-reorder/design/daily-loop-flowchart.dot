@@ -1,4 +1,4 @@
-// Flowchart: one simulated day, repeated for 90 days (Algorithm 1)
+// Flowchart: one simulated day, repeated for n days (90 for the dataset) (Algorithm 1)
 // Every shape is pinned in place (inches), so render with neato:
 //   neato -Tpng -Gdpi=200 daily-loop-flowchart.dot -o daily-loop-flowchart.png
 // Caption goes in the report, not the image. Font: Calibri (Carlito is its metric-compatible stand-in).
@@ -8,12 +8,12 @@ digraph DailyLoop {
   edge  [fontname="Calibri,Carlito", fontsize=15, color="#4A1A33", fontcolor="#8C1D3B", penwidth=1.3, arrowsize=0.8];
 
   // Main column (x = 3.6)
-  start   [pos="3.6,0.8!", shape=oval, fillcolor="#8C1D3B", fontcolor="white", color="#8C1D3B", label="START"];
-  input   [pos="3.6,0!", shape=parallelogram, fillcolor="#A94A60", fontcolor="white", color="#A94A60",
-           label="Input demand[1..90], ROP, Q"];
-  init    [pos="3.6,-1.15!", shape=box, fillcolor="#F4DADA",
-           label="on_hand ← 120,  pipeline ← empty\lstockout_days ← 0,  lost_units ← 0\lorders_placed ← 0,  total_end_stock ← 0\lday ← 1\l"];
-  more    [pos="3.6,-2.4!", shape=diamond, fillcolor="#E8A5AE", label="day ≤ 90?"];
+  start   [pos="3.6,1.2!", shape=oval, fillcolor="#8C1D3B", fontcolor="white", color="#8C1D3B", label="START"];
+  input   [pos="3.6,0.22!", shape=parallelogram, fixedsize=true, width=4.6, height=0.85, fillcolor="#A94A60", fontcolor="white", color="#A94A60",
+           label="Input demand[1..n], ROP, Q,\nopening_stock, lead_time"];
+  init    [pos="3.6,-1.1!", shape=box, fillcolor="#F4DADA",
+           label="n ← number of days in demand\lon_hand ← opening_stock,  pipeline ← empty\lstockout_days ← 0,  lost_units ← 0\lorders_placed ← 0,  total_end_stock ← 0\lday ← 1\l"];
+  more    [pos="3.6,-2.4!", shape=diamond, fillcolor="#E8A5AE", label="day ≤ n?"];
   due     [pos="3.6,-3.55!", shape=diamond, fillcolor="#E8A5AE", label="Any orders\ndue today?"];
   sell    [pos="3.6,-4.7!", shape=box, fillcolor="#F4DADA", label="sold ← min(on_hand, demand[day])\lunmet ← demand[day] − sold\l"];
   short   [pos="3.6,-5.7!", shape=diamond, fillcolor="#E8A5AE", label="unmet > 0?"];
@@ -22,7 +22,7 @@ digraph DailyLoop {
   reorder [pos="3.6,-8.95!", shape=diamond, fillcolor="#E8A5AE", label="position\n≤ ROP?"];
   next    [pos="3.6,-10.05!", shape=box, fillcolor="#F4DADA", label="day ← day + 1"];
   calc    [pos="3.6,-11.2!", shape=box, fillcolor="#F4DADA",
-           label="avg_inventory ← total_end_stock / 90\ltotal_cost ← total_end_stock × 0.04\l   + orders_placed × 60 + lost_units × 18\l"];
+           label="avg_inventory ← total_end_stock / n\ltotal_cost ← total_end_stock × 0.04\l   + orders_placed × 60 + lost_units × 18\l"];
   out     [pos="3.6,-12.45!", shape=parallelogram, fillcolor="#A94A60", fontcolor="white", color="#A94A60",
            fixedsize=true, width=4.4, height=1.0, label="Output stockout_days,\navg_inventory, total_cost,\norders_placed"];
   end     [pos="3.6,-13.5!", shape=oval, fillcolor="#8C1D3B", fontcolor="white", color="#8C1D3B", label="END"];
@@ -30,7 +30,7 @@ digraph DailyLoop {
   // Yes branches (x = 6.4 to 6.65)
   receive [pos="6.65,-3.55!", shape=box, fillcolor="#F4DADA", label="Add all orders due today\nto on_hand; remove them\nfrom pipeline"];
   stock   [pos="6.4,-5.7!", shape=box, fillcolor="#F4DADA", label="stockout_days ←\l   stockout_days + 1\llost_units ←\l   lost_units + unmet\l"];
-  order   [pos="6.4,-8.95!", shape=box, fillcolor="#F4DADA", label="Add (day + 5, Q)\l   to pipeline\lorders_placed ←\l   orders_placed + 1\l"];
+  order   [pos="6.4,-8.95!", shape=box, fillcolor="#F4DADA", label="Add (day + lead_time, Q)\l   to pipeline\lorders_placed ←\l   orders_placed + 1\l"];
 
   // Bend points for right-angled lines
   node [shape=point, width=0.01, height=0.01, label="", style=solid];
