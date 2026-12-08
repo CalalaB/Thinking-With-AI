@@ -46,31 +46,35 @@ def check_whole(name, value, minimum):
                          f"{minimum} (got {value!r})")
 
 
-def simulate(demand, rop, q, opening_stock=OPENING_STOCK,
-             lead_time=LEAD_TIME):
-    """Run one (reorder point, order quantity) policy over daily demand.
+def check_lead_times(lead_time):
+    """Return lead times as a list: one number for every order, or a list
+    used in turn (order 1 takes the first, and so on, starting the list
+    again when it runs out). Each must be a whole number of at least 1;
+    0 would never be received."""
+    if isinstance(lead_time, (list, tuple)):
+        if not lead_time:
+            raise ValueError("lead_time list must contain at least one "
+                             "lead time")
+        for number, value in enumerate(lead_time, start=1):
+            check_whole(f"lead time {number}", value, 1)
+        return list(lead_time)
+    check_whole("lead_time", lead_time, 1)
+    return [lead_time]
 
-    demand        -- list of daily demand, one number per day (day 1 first)
-    rop           -- reorder point: order when inventory position is at
-                     or below this
-    q             -- order quantity: units ordered each time
-    opening_stock -- units on hand at the start of day 1, nothing on order
-    lead_time     -- an order placed on the evening of day d arrives on
-                     the morning of day d + lead_time
 
-    Returns a dictionary with stockout_days, avg_inventory, total_cost
-    and orders_placed. Raises ValueError if demand is empty or any input
-    is not a whole number in its allowed range.
+def run_days(demand, order_rule, opening_stock, lead_time):
+    """Day-by-day engine shared by every ordering policy.
+
+    order_rule(day, position) is called each evening and returns how
+    many units to order (0 for none). Returns the results dictionary.
     """
     n = len(demand)
     if n == 0:
         raise ValueError("demand must contain at least one day")
     for day, value in enumerate(demand, start=1):
         check_whole(f"demand on day {day}", value, 0)
-    check_whole("rop", rop, 0)
-    check_whole("q", q, 1)
     check_whole("opening_stock", opening_stock, 0)
-    check_whole("lead_time", lead_time, 1)   # 0 would never be received
+    lead_times = check_lead_times(lead_time)
 
     on_hand = opening_stock
     pipeline = []      # orders on their way, each as (arrival_day, quantity)
@@ -78,6 +82,8 @@ def simulate(demand, rop, q, opening_stock=OPENING_STOCK,
     lost_units = 0
     orders_placed = 0
     total_end_stock = 0
+    max_on_hand = opening_stock
+    daily_end_stock = []
 
     for day in range(1, n + 1):
         # Morning: receive every order due today.
@@ -86,6 +92,7 @@ def simulate(demand, rop, q, opening_stock=OPENING_STOCK,
                 on_hand += qty
         pipeline = [(arrival_day, qty) for (arrival_day, qty) in pipeline
                     if arrival_day != day]
+        max_on_hand = max(max_on_hand, on_hand)   # storage check point
 
         # Daytime: sell as much as stock allows; unmet demand is lost.
         todays_demand = demand[day - 1]  # lists count from 0, days from 1
@@ -96,12 +103,15 @@ def simulate(demand, rop, q, opening_stock=OPENING_STOCK,
             lost_units += unmet
         on_hand -= sold
         total_end_stock += on_hand
+        daily_end_stock.append(on_hand)
 
         # Evening: review inventory position, place at most one order.
         position = on_hand + sum(qty for (_, qty) in pipeline)
-        if position <= rop:
+        quantity = order_rule(day, position)
+        if quantity > 0:
             # Counts as placed even if it would arrive after day n.
-            pipeline.append((day + lead_time, q))
+            this_lead_time = lead_times[orders_placed % len(lead_times)]
+            pipeline.append((day + this_lead_time, quantity))
             orders_placed += 1
 
     avg_inventory = total_end_stock / n
@@ -114,7 +124,50 @@ def simulate(demand, rop, q, opening_stock=OPENING_STOCK,
         "avg_inventory": avg_inventory,
         "total_cost": total_cost,
         "orders_placed": orders_placed,
+        "max_on_hand": max_on_hand,
+        "daily_end_stock": daily_end_stock,
     }
+
+
+def simulate(demand, rop, q, opening_stock=OPENING_STOCK,
+             lead_time=LEAD_TIME):
+    """Run one (reorder point, order quantity) policy over daily demand.
+
+    demand        -- list of daily demand, one number per day (day 1 first)
+    rop           -- reorder point: order when inventory position is at
+                     or below this
+    q             -- order quantity: units ordered each time
+    opening_stock -- units on hand at the start of day 1, nothing on order
+    lead_time     -- an order placed on the evening of day d arrives on
+                     the morning of day d + lead_time; or a list of lead
+                     times used in turn, one per order
+
+    Returns a dictionary with stockout_days, avg_inventory, total_cost,
+    orders_placed, max_on_hand (most stock held, checked after each
+    morning's deliveries) and daily_end_stock. Raises ValueError if
+    demand is empty or any input is not a whole number in its allowed
+    range.
+    """
+    check_whole("rop", rop, 0)
+    check_whole("q", q, 1)
+
+    def reorder_point_rule(day, position):
+        return q if position <= rop else 0
+
+    return run_days(demand, reorder_point_rule, opening_stock, lead_time)
+
+
+def simulate_weekly(demand, weekly_q, opening_stock=OPENING_STOCK,
+                    lead_time=LEAD_TIME):
+    """Baseline policy: order weekly_q units every Monday evening, with no
+    reorder point. Day 1 is a Monday. Returns the same dictionary as
+    simulate()."""
+    check_whole("weekly_q", weekly_q, 1)
+
+    def every_monday_rule(day, position):
+        return weekly_q if day % 7 == 1 else 0
+
+    return run_days(demand, every_monday_rule, opening_stock, lead_time)
 
 
 # ========================================================================
@@ -128,24 +181,25 @@ WEEKDAY_MEANS = [14, 13, 14, 16, 20, 26, 22]
 WORKBOOK = Path(__file__).parent / "data" / "SA3_Case3_InventoryDemand.xlsx"
 
 
-def load_core_demand(path=WORKBOOK):
-    """Return the Demand column of the Demand_Core sheet as a list of ints.
+def load_demand(sheet="Demand_Core", path=WORKBOOK):
+    """Return the Demand column of one demand sheet as a list of ints.
 
-    Only the Demand column is read. ExpectedDemand is ignored because the
-    store does not know it in advance. Raises ValueError, naming the day,
-    if a value is blank, not a whole number or negative, or if there are
-    not exactly 90 days.
+    Works for Demand_Core and the scenario sheets (Demand_Promo,
+    Demand_HighVar, Demand_Trend). Only the Demand column is read;
+    ExpectedDemand is ignored because the store does not know it in
+    advance. Raises ValueError, naming the day, if a value is blank, not
+    a whole number or negative, or if there are not exactly 90 days.
     """
     book = load_workbook(path, read_only=True)
     try:
-        rows = list(book["Demand_Core"].iter_rows(values_only=True))
+        rows = list(book[sheet].iter_rows(values_only=True))
     finally:
         book.close()                         # release the file
     if not rows:
-        raise ValueError("Demand_Core sheet is empty")
+        raise ValueError(f"{sheet} sheet is empty")
     header = list(rows[0])
     if "Demand" not in header:
-        raise ValueError("Demand_Core has no column headed 'Demand'")
+        raise ValueError(f"{sheet} has no column headed 'Demand'")
     column = header.index("Demand")
 
     values = [row[column] if column < len(row) else None
@@ -168,6 +222,28 @@ def load_core_demand(path=WORKBOOK):
         raise ValueError(f"expected {DAYS} days of demand, "
                          f"found {len(demand)}")
     return demand
+
+
+def load_core_demand(path=WORKBOOK):
+    """Return the 90-day Demand_Core series (the main test set)."""
+    return load_demand("Demand_Core", path)
+
+
+def load_lead_times(path=WORKBOOK):
+    """Return the LeadTimes_Variable sheet's lead times, in order."""
+    book = load_workbook(path, read_only=True)
+    try:
+        rows = list(book["LeadTimes_Variable"].iter_rows(values_only=True))
+    finally:
+        book.close()
+    if not rows or "LeadTime_days" not in rows[0]:
+        raise ValueError("LeadTimes_Variable has no column headed "
+                         "'LeadTime_days'")
+    column = list(rows[0]).index("LeadTime_days")
+    lead_times = [row[column] for row in rows[1:]
+                  if row[column] is not None]
+    check_lead_times(lead_times)
+    return [int(value) for value in lead_times]
 
 
 def daily_means(days=DAYS):

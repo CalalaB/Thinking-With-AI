@@ -9,7 +9,7 @@ Run from the inventory-reorder folder with:  python -m pytest
 
 import pytest
 
-from reorder_simulation import simulate
+from reorder_simulation import policy_grid, simulate, simulate_weekly
 
 
 def test_demand_equal_to_stock_is_not_a_stockout():
@@ -194,3 +194,79 @@ def test_numpy_whole_numbers_are_accepted():
     result = simulate([np.int64(5)], rop=np.int64(0), q=50,
                       opening_stock=10, lead_time=1)
     assert result["avg_inventory"] == pytest.approx(5)
+
+
+# --- Variable lead times (validation extension) -------------------------
+
+def test_lead_times_from_a_list_are_used_in_turn_and_restart():
+    # Inputs: opening stock 0, ROP 1000 (order every evening), Q 10,
+    # lead times [1, 3], demand 0 x 4.
+    #   order 1 (day 1) lead 1 -> arrives day 2
+    #   order 2 (day 2) lead 3 -> arrives day 5 (after the run)
+    #   order 3 (day 3) list restarts, lead 1 -> arrives day 4
+    #   order 4 (day 4) lead 3 -> arrives day 7 (after the run)
+    # End-of-day stock: 0, 10, 10, 20 -> average 40 / 4 = 10.
+    # (Order 3 arrives before order 2: a later order can overtake.)
+    result = simulate([0] * 4, rop=1000, q=10, opening_stock=0,
+                      lead_time=[1, 3])
+    assert result["orders_placed"] == 4
+    assert result["daily_end_stock"] == [0, 10, 10, 20]
+
+
+def test_two_orders_arriving_on_the_same_morning_are_both_received():
+    # Lead times [2, 1]: order 1 (day 1) arrives day 3, order 2 (day 2)
+    # also arrives day 3. Both must be added on day 3.
+    # End-of-day stock: 0, 0, 20.
+    result = simulate([0] * 3, rop=1000, q=10, opening_stock=0,
+                      lead_time=[2, 1])
+    assert result["daily_end_stock"] == [0, 0, 20]
+
+
+def test_empty_lead_time_list_is_rejected():
+    with pytest.raises(ValueError, match="at least one lead time"):
+        simulate([0], rop=0, q=50, lead_time=[])
+
+
+def test_invalid_lead_time_in_a_list_is_named():
+    with pytest.raises(ValueError, match="lead time 2 must be"):
+        simulate([0], rop=0, q=50, lead_time=[5, 0, 4])
+
+
+# --- Extra outputs used for validation ----------------------------------
+
+def test_daily_end_stock_and_max_on_hand_three_day_trace():
+    # Same trace as test_three_day_hand_trace: ends 5, 0, 45.
+    # Most stock held is 50, on day 3 after the delivery, before sales.
+    result = simulate([5, 5, 5], rop=0, q=50, opening_stock=10,
+                      lead_time=1)
+    assert result["daily_end_stock"] == [5, 0, 45]
+    assert result["max_on_hand"] == 50
+
+
+def test_no_grid_policy_breaks_the_storage_limit_on_core_data():
+    # ROP + Q <= 400 should keep stock on hand within 400; check every
+    # one of the 167 grid policies on the core data.
+    from reorder_simulation import load_core_demand
+    core = load_core_demand()
+    worst = max(simulate(core, rop, q)["max_on_hand"]
+                for rop, q in policy_grid())
+    assert worst <= 400
+
+
+# --- Weekly baseline policy ---------------------------------------------
+
+def test_weekly_baseline_orders_every_monday():
+    # Inputs: 125 every Monday, defaults (120 on hand, lead time 5),
+    # demand 0 x 8. Day 1 and day 8 are Mondays.
+    #   day 1 order -> arrives day 6; day 8 order -> arrives day 13.
+    # End-of-day stock: days 1-5 = 120, days 6-8 = 245.
+    # Average = (5 x 120 + 3 x 245) / 8 = 1335 / 8 = 166.875.
+    result = simulate_weekly([0] * 8, weekly_q=125)
+    assert result["orders_placed"] == 2
+    assert result["avg_inventory"] == pytest.approx(166.875)
+    assert result["max_on_hand"] == 245
+
+
+def test_weekly_baseline_rejects_zero_quantity():
+    with pytest.raises(ValueError, match="weekly_q must be"):
+        simulate_weekly([0] * 7, weekly_q=0)

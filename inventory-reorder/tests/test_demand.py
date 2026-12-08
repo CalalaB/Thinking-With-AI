@@ -10,7 +10,8 @@ from openpyxl import Workbook
 
 from reorder_simulation import (DAYS, WEEKDAY_MEANS, daily_means,
                                 generate_demand, generate_samples,
-                                load_core_demand)
+                                load_core_demand, load_demand,
+                                load_lead_times)
 
 
 def make_workbook(tmp_path, values, header="Demand",
@@ -181,3 +182,28 @@ def test_samples_follow_the_weekday_pattern():
     saturday = [s[d] for s in samples for d in range(5, DAYS, 7)]
     tuesday = [s[d] for s in samples for d in range(1, DAYS, 7)]
     assert sum(saturday) / len(saturday) > sum(tuesday) / len(tuesday)
+
+
+# --- Scenario sheets and variable lead times ----------------------------
+
+@pytest.mark.parametrize("sheet", ["Demand_Promo", "Demand_HighVar",
+                                   "Demand_Trend"])
+def test_scenario_sheets_load_90_days(sheet):
+    assert len(load_demand(sheet)) == 90
+
+
+def test_promo_differs_from_core_only_in_promotion_week():
+    # The README says Demand_Promo copies the core except days 50-56.
+    core = load_core_demand()
+    promo = load_demand("Demand_Promo")
+    changed = [day for day in range(1, 91)
+               if core[day - 1] != promo[day - 1]]
+    assert changed and all(50 <= day <= 56 for day in changed)
+    assert sum(promo[49:56]) > 2 * sum(core[49:56])
+
+
+def test_variable_lead_times_load_in_order():
+    lead_times = load_lead_times()
+    assert len(lead_times) == 30
+    assert lead_times[:5] == [6, 6, 6, 4, 7]
+    assert all(3 <= value <= 9 for value in lead_times)
