@@ -1,11 +1,11 @@
-"""Tests for search.py: the policy grid, evaluating a policy and the
+"""Tests for the search functions: the policy grid, evaluating a policy and the
 winner rule. Small made-up samples keep every expected value traceable.
 """
 
 import pytest
 
-from search import (MIN_ORDER, STORAGE_LIMIT, choose_best,
-                    evaluate_policy, policy_grid, run_search)
+from reorder_simulation import (MIN_ORDER, STORAGE_LIMIT, choose_best,
+                                evaluate_policy, policy_grid, run_search)
 
 CALM = [0] * 4        # zero demand: 120 opening stock covers it
 RUSH = [200] * 4      # 200 a day: stock runs out on day 1 -> 4 stockouts

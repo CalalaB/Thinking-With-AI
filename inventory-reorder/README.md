@@ -13,8 +13,19 @@ A retailer wants to know when to reorder a product to avoid both stockouts and o
 | `data/` | The simulated 90-day demand series, and how it was generated |
 | `results/` | Simulation output: stockout days and average inventory for each policy |
 | `ai-collaboration-log.md` | Every meaningful AI use, logged as the work happens |
+| `reorder_simulation.py` | The prototype: simulation, demand data, grid search and winner rule in one script |
+| `tests/` | 89 pytest tests (edge cases with hand traces, invalid inputs, an end-to-end run) |
 
-Python files will be added here as the prototype is built.
+## Running it
+
+From this folder (needs Python 3 with numpy, openpyxl and pytest):
+
+```
+python reorder_simulation.py   # prints the best policy, saves results/results.csv
+python -m pytest               # runs all the tests
+```
+
+The prototype was built and tested as four small files (`simulation.py`, `demand.py`, `search.py`, `run.py`) and then merged into `reorder_simulation.py`; the git history shows each step.
 
 ## Commit as you go
 

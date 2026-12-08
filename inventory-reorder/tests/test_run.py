@@ -1,8 +1,8 @@
-"""Tests for run.py: the summary text and the saved results file."""
+"""Tests for the run functions: the summary text and the saved results file."""
 
 import csv
 
-from run import COLUMNS, describe, main, save_results
+from reorder_simulation import COLUMNS, describe, main, save_results
 
 
 def made_up(rop, q, qualifies=True):

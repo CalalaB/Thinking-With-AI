@@ -9,7 +9,7 @@ Run from the inventory-reorder folder with:  python -m pytest
 
 import pytest
 
-from simulation import simulate
+from reorder_simulation import simulate
 
 
 def test_demand_equal_to_stock_is_not_a_stockout():

@@ -1,4 +1,5 @@
-"""Tests for demand.py: loading the core data and generating samples.
+"""Tests for the demand functions: loading the core data and generating
+samples.
 
 The loading edge cases build small made-up workbooks in a temporary
 folder (pytest's tmp_path), so the real dataset is never changed.
@@ -7,8 +8,9 @@ folder (pytest's tmp_path), so the real dataset is never changed.
 import pytest
 from openpyxl import Workbook
 
-from demand import (DAYS, WEEKDAY_MEANS, daily_means, generate_demand,
-                    generate_samples, load_core_demand)
+from reorder_simulation import (DAYS, WEEKDAY_MEANS, daily_means,
+                                generate_demand, generate_samples,
+                                load_core_demand)
 
 
 def make_workbook(tmp_path, values, header="Demand",
