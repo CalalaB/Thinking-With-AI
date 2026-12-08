@@ -65,7 +65,7 @@ Each policy in the grid is run on the core 90-day demand and on 100 extra 90-day
 
 1. A policy qualifies if it has no more than 3 stockout days in at least 90 of the 100 extra runs. The 3-day threshold (about 3.3% of days) is my own choice, not set by the brief: it prioritises product availability and stops the search from choosing a policy that keeps stock low by often turning customers away. Counting the runs that meet it, rather than averaging, avoids hiding runs with many more stockouts.
 2. Among qualifying policies, the best is the one with the lowest average inventory, averaged across the 100 runs.
-3. Ties: fewer average stockout days across the runs wins, then the lower reorder point.
+3. Ties: fewer average stockout days across the runs wins, then the lower reorder point, then the smaller order quantity.
 4. If no policy qualifies, the program reports that none meets the requirement rather than choosing one that breaks it.
 
 Results on the core 90 days are reported for every policy, as the brief asks, but do not decide the winner on their own. Total cost is reported but not used to choose the winner, because it would add a third objective and need a weighting between stockout and holding costs.
