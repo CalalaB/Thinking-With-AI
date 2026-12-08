@@ -2,7 +2,7 @@
 
 Written before any code (Step 2). Follows the decisions in `../framing-notes.md`.
 
-Revised 8 Dec before coding: SIMULATE takes opening stock and lead time as inputs (defaults 120 and 5) and loops over however many days the demand list has, so tests can use short made-up demand lists.
+Revised 8 Dec before coding: SIMULATE takes opening stock and lead time as inputs (defaults 120 and 5) and loops over however many days the demand list has, so tests can use short made-up demand lists. Revised again 8 Dec: inputs are checked before the simulation starts (see line 0).
 
 ## Constants (from the dataset's Parameters sheet)
 
@@ -26,6 +26,8 @@ WEEKDAY_MEANS   = Mon 14, Tue 13, Wed 14, Thu 16, Fri 20, Sat 26, Sun 22
 ```
 FUNCTION SIMULATE(demand[1..n], ROP, Q, opening_stock = OPENING_STOCK, lead_time = LEAD_TIME)
  0: n ← number of days in demand                          ▹ 90 for the dataset; fewer in tests
+    stop with an error if n = 0, or if any input is not a whole number in its allowed range:
+    demand ≥ 0 each day, ROP ≥ 0, Q ≥ 1, opening_stock ≥ 0, lead_time ≥ 1
  1: on_hand ← opening_stock
  2: pipeline ← empty list of (arrival_day, quantity)
  3: stockout_days ← 0, lost_units ← 0, orders_placed ← 0, total_end_stock ← 0

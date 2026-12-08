@@ -139,3 +139,58 @@ def test_due_order_received_while_later_orders_stay_in_pipeline():
                       lead_time=2)
     assert result["orders_placed"] == 4
     assert result["avg_inventory"] == pytest.approx(7.5)
+
+
+# --- Invalid inputs -------------------------------------------------------
+# Each of these used to run silently and give wrong results (or crash
+# with an unclear message). simulate() now refuses them by name.
+
+@pytest.mark.parametrize("bad_day", [-3, 2.5, "5", True, float("nan")])
+def test_invalid_demand_value_is_rejected(bad_day):
+    # -3 used to make stock go up; 2.5 sold half a unit; "5" crashed.
+    with pytest.raises(ValueError, match="demand on day 2"):
+        simulate([5, bad_day, 5], rop=0, q=50, opening_stock=10,
+                 lead_time=1)
+
+
+@pytest.mark.parametrize("q", [0, -10, 12.5])
+def test_invalid_order_quantity_is_rejected(q):
+    # q = 0 used to charge $60 every evening for an empty order;
+    # q = -10 used to remove stock when the "order" arrived.
+    with pytest.raises(ValueError, match="q must be"):
+        simulate([0, 0], rop=100, q=q, opening_stock=0, lead_time=1)
+
+
+@pytest.mark.parametrize("lead_time", [0, -1, 2.5])
+def test_invalid_lead_time_is_rejected(lead_time):
+    # 0 or 2.5 used to create an order that never arrived but stayed in
+    # the pipeline forever, blocking every later order.
+    with pytest.raises(ValueError, match="lead_time must be"):
+        simulate([5] * 4, rop=5, q=50, opening_stock=10,
+                 lead_time=lead_time)
+
+
+def test_negative_opening_stock_is_rejected():
+    with pytest.raises(ValueError, match="opening_stock must be"):
+        simulate([0], rop=0, q=50, opening_stock=-10, lead_time=1)
+
+
+def test_negative_reorder_point_is_rejected():
+    # A negative ROP can never be reached, so it is not a real policy.
+    with pytest.raises(ValueError, match="rop must be"):
+        simulate([5], rop=-1, q=50, opening_stock=10, lead_time=1)
+
+
+def test_whole_numbers_stored_as_decimals_are_accepted():
+    # 5.0 is still a whole number (e.g. read from a spreadsheet).
+    result = simulate([5.0, 5.0], rop=0.0, q=50.0, opening_stock=10.0,
+                      lead_time=1.0)
+    assert result["stockout_days"] == 0
+
+
+def test_numpy_whole_numbers_are_accepted():
+    # The demand generator uses NumPy, so its number type must work too.
+    import numpy as np
+    result = simulate([np.int64(5)], rop=np.int64(0), q=50,
+                      opening_stock=10, lead_time=1)
+    assert result["avg_inventory"] == pytest.approx(5)

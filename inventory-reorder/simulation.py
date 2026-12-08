@@ -3,11 +3,27 @@
 This is Algorithm 1 in design/pseudocode.md.
 """
 
+import math
+from numbers import Real
+
 OPENING_STOCK = 120   # units on hand at the start of day 1 (dataset default)
 LEAD_TIME = 5         # days from placing an order to receiving it
 HOLDING_COST = 0.04   # $ per unit per day, charged on end-of-day stock
 ORDER_COST = 60       # $ per order placed
 LOST_SALE_COST = 18   # $ per unit of demand that could not be met
+
+
+def is_whole_number(value):
+    """True for 3 or 3.0; False for 2.5, True/False, text, NaN or inf."""
+    return (isinstance(value, Real) and not isinstance(value, bool)
+            and math.isfinite(value) and value == int(value))
+
+
+def check_whole(name, value, minimum):
+    """Raise ValueError unless value is a whole number >= minimum."""
+    if not is_whole_number(value) or value < minimum:
+        raise ValueError(f"{name} must be a whole number of at least "
+                         f"{minimum} (got {value!r})")
 
 
 def simulate(demand, rop, q, opening_stock=OPENING_STOCK,
@@ -23,11 +39,19 @@ def simulate(demand, rop, q, opening_stock=OPENING_STOCK,
                      the morning of day d + lead_time
 
     Returns a dictionary with stockout_days, avg_inventory, total_cost
-    and orders_placed. Raises ValueError if demand is empty.
+    and orders_placed. Raises ValueError if demand is empty or any input
+    is not a whole number in its allowed range.
     """
     n = len(demand)
     if n == 0:
         raise ValueError("demand must contain at least one day")
+    for day, value in enumerate(demand, start=1):
+        check_whole(f"demand on day {day}", value, 0)
+    check_whole("rop", rop, 0)
+    check_whole("q", q, 1)
+    check_whole("opening_stock", opening_stock, 0)
+    check_whole("lead_time", lead_time, 1)   # 0 would never be received
+
     on_hand = opening_stock
     pipeline = []      # orders on their way, each as (arrival_day, quantity)
     stockout_days = 0
