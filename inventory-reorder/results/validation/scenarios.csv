@@ -1,0 +1,16 @@
+scenario,policy,stockout_days,avg_inventory,orders,total_cost,max_on_hand,within_limit,over_storage
+Core,"Winner (ROP 110, Q 50)",0,48.51,32,2094.64,120,True,False
+Core,"Cheapest cost (ROP 100, Q 275)",0,151.57,6,905.64,314,True,False
+Core,Weekly 125 every Monday,0,106.01,13,1161.64,196,True,False
+Promotion spike,"Winner (ROP 110, Q 50)",7,45.47,34,4273.68,120,False,False
+Promotion spike,"Cheapest cost (ROP 100, Q 275)",2,141.01,7,1935.64,322,True,False
+Promotion spike,Weekly 125 every Monday,10,79.63,13,3946.68,196,False,False
+High variability,"Winner (ROP 110, Q 50)",10,45.91,33,5547.28,126,False,False
+High variability,"Cheapest cost (ROP 100, Q 275)",1,141.83,7,966.6,343,True,False
+High variability,Weekly 125 every Monday,17,49.37,13,5061.72,172,False,False
+Trend (+40%),"Winner (ROP 110, Q 50)",2,36.71,37,2694.16,120,True,False
+Trend (+40%),"Cheapest cost (ROP 100, Q 275)",6,129.03,7,1928.52,313,False,False
+Trend (+40%),Weekly 125 every Monday,12,62.09,13,4675.52,181,False,False
+Variable lead times,"Winner (ROP 110, Q 50)",6,41.88,31,3072.76,120,False,False
+Variable lead times,"Cheapest cost (ROP 100, Q 275)",5,130.11,6,2106.4,307,False,False
+Variable lead times,Weekly 125 every Monday,0,94.9,13,1121.64,205,True,False

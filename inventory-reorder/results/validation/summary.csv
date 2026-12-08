@@ -1,0 +1,4 @@
+policy,passes,qualifies,mean_stockout_days,worst_stockout_days,mean_avg_inventory,mean_orders,mean_total_cost,max_on_hand,core_stockout_days,core_avg_inventory,core_orders,core_total_cost,core_max_on_hand
+"Winner (ROP 110, Q 50)",100,True,0.34,2,48.03,32.35,2137.32,120,0,48.51,32,2094.64,120
+"Cheapest cost (ROP 100, Q 275)",100,True,0.37,3,148.32,6.03,929.23,326,0,151.57,6,905.64,314
+Weekly 125 every Monday,95,True,0.56,7,91.66,13.0,1186.84,273,0,106.01,13,1161.64,196
