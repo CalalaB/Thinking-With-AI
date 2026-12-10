@@ -11,10 +11,10 @@ A retailer wants to know when to reorder a product to avoid both stockouts and o
 | `framing-notes.md` | Step 1: decomposition, decisions and assumptions |
 | `design/` | Pseudocode or flowchart, written **before** any code |
 | `data/` | The simulated 90-day demand series, and how it was generated |
-| `results/` | Simulation output: stockout days and average inventory for each policy |
+| `results/` | Simulation output: stockout days and average inventory for each policy; `validation/` holds the baseline and scenario comparisons, charts, and `threshold_check.csv` (the winner under stockout limits of 0 to 5 days) |
 | `ai-collaboration-log.md` | Every meaningful AI use, logged as the work happens |
 | `reorder_simulation.py` | The prototype: simulation, demand data, grid search and winner rule in one script |
-| `tests/` | 89 pytest tests (edge cases with hand traces, invalid inputs, an end-to-end run) |
+| `tests/` | 102 pytest tests (edge cases with hand traces, invalid inputs, an end-to-end run) |
 
 ## Running it
 

@@ -1,0 +1,7 @@
+stockout_limit_days,qualifying_policies,winner_rop,winner_q,mean_avg_inventory,mean_stockout_days,worst_run_stockout_days,mean_total_cost
+0,81,120,50,57.37,0.04,2,2164.88
+1,88,110,50,48.03,0.34,2,2137.32
+2,92,110,50,48.03,0.34,2,2137.32
+3,97,110,50,48.03,0.34,2,2137.32
+4,102,100,50,39.17,1.87,6,2239.93
+5,103,100,50,39.17,1.87,6,2239.93
