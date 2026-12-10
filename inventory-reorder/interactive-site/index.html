@@ -1,0 +1,996 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Surfside Reorder Lab</title>
+<meta name="claude:search" content="An interactive simulation of a shop restocking one insulated drink bottle over 90 days. Scroll to play the days, set a reorder point and order quantity, run a search over 167 policies, read the Python code and test results, and scroll through a story version of the report. Pastel colour fields, 3D liquid-glass lettering and a glass bottle as the hero, like a product landing page, plus a 3D policy landscape that pulls apart into layers.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday-to-occasion: a playful product launch page that is secretly a working simulator
+   IDEA a product landing page for the SB-750 bottle, where scrolling is time and each section is a colour field
+   PICTURE the SB-750 bottle, its fill level showing stock on hand, pinned while days, policies and scenarios scroll past
+   COLOUR pastel pink, lilac and sand fields; crimson #8C1D3B leads, plum and rose support; near-black ink
+   TYPE Archivo expanded 900 for wordmarks and figures + Inter for text + JetBrains Mono for code
+   LAYOUT laptop: wordmark across the top, bottle centre, story left, specs on hairlines right; phone: wordmark, bottle beside copy, specs in a two-column grid */
+:root{color-scheme:light;--crim:#8C1D3B;--rose:#A94A60;--plum:#7A3A78;--dark:#3A1424;--ink:#2B1520;--mut:#6f5a64;--line:#e5c9cf;--pink:#F6DCE2;--lilac:#E7D5ED;--sand:#F2E6D9;--peach:#F7DACF;--mist:#DEDAF0;--blush:#FBF1F2;--nav:58px;--g:max(5vw,16px,env(safe-area-inset-left,0px));--gr:max(5vw,16px,env(safe-area-inset-right,0px));--wide:118%}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{scroll-behavior:auto}
+body{margin:0;background:#fff;color:var(--ink);font:15px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+a{color:inherit}
+button{font:inherit;color:inherit;cursor:pointer}
+h1,h2,h3,p{margin:0}
+.w{font-family:Archivo,Inter,sans-serif;font-weight:900;font-stretch:var(--wide);letter-spacing:-.035em;line-height:.9}
+.nav{position:sticky;top:0;z-index:60;height:var(--nav);display:flex;align-items:center;gap:22px;padding-left:var(--g);padding-right:var(--gr);background:rgba(255,255,255,.86);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-bottom:1px solid rgba(58,20,36,.08)}
+.logo{font:800 16px Archivo,sans-serif;font-stretch:115%;letter-spacing:-.01em;white-space:nowrap;text-decoration:none;color:var(--dark)}
+.tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+.tabs a{font-size:14px;padding:8px 12px;border-radius:999px;text-decoration:none;white-space:nowrap;color:var(--mut)}
+.tabs a:hover{color:var(--ink);background:rgba(140,29,59,.07)}
+.tabs a[aria-current=page]{background:var(--ink);color:#fff;font-weight:600}
+.nav small{margin-left:auto;font-size:12.5px;color:var(--mut);white-space:nowrap}
+.load{position:fixed;inset:var(--nav) 0 0;display:grid;place-items:center;background:var(--pink);z-index:40;font:800 28px Archivo,sans-serif;font-stretch:115%;color:var(--crim)}
+.band{padding-left:var(--g);padding-right:var(--gr);padding-block:clamp(28px,4vw,56px)}
+.in{max-width:1240px;margin:0 auto}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 20px;border-radius:999px;border:1.5px solid var(--ink);background:var(--ink);color:#fff;font-weight:600;font-size:14px;white-space:nowrap}
+.btn:hover{background:var(--crim);border-color:var(--crim)}
+.btn.o{background:transparent;color:var(--ink)}
+.btn.o:hover{background:var(--ink);color:#fff}
+.btn:focus-visible,.chip:focus-visible,.tabs a:focus-visible{outline:3px solid var(--crim);outline-offset:2px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{min-height:36px;padding:0 13px;border-radius:999px;border:1px solid #d7b8c0;background:#fff;font-size:13.5px}
+.chip[aria-pressed=true]{background:var(--crim);border-color:var(--crim);color:#fff}
+.spec{font-size:13.5px}
+.spec .h{font:800 clamp(20px,2.2vw,26px)/1.1 Archivo,sans-serif;font-stretch:110%;letter-spacing:-.02em;padding-bottom:10px}
+.spec .r{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid currentColor}
+.spec .r span{opacity:.72}
+.spec .r b{font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+.kick{font-size:13px;color:var(--mut);margin-bottom:6px}
+/* scrolly stages */
+.scrolly{position:relative}
+.stage{position:sticky;top:var(--nav);height:calc(100svh - var(--nav));overflow:hidden;transition:background-color .5s}
+.hero{display:grid;height:100%;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr) minmax(0,.72fr);grid-template-rows:auto minmax(0,1fr) auto;column-gap:clamp(16px,3vw,40px);padding:clamp(14px,3vh,30px) var(--gr) 16px var(--g)}
+.hero .word{grid-column:1/3;grid-row:1;position:relative;z-index:1;font-size:clamp(64px,12.5vw,184px);white-space:nowrap}
+.hero .scene{grid-column:2;grid-row:1/3;position:relative;z-index:2;min-height:0}
+.hero .copy{grid-column:1;grid-row:2;align-self:end;max-width:330px;z-index:3;padding-bottom:8px}
+.hero .copy p{font-size:15.5px;line-height:1.5}
+.hero .spec{grid-column:3;grid-row:1/3;align-self:center;z-index:3}
+.hero .foot{grid-column:1/-1;grid-row:3;z-index:3}
+.scene>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.bwrap{position:absolute;left:50%;top:50%;height:min(86%,560px);aspect-ratio:120/400;transform:translate(-50%,-50%) rotate(-14deg);transition:transform .7s cubic-bezier(.2,.8,.2,1)}
+.bwrap svg{width:100%;height:100%;overflow:visible}
+.truck{position:absolute;right:-10%;bottom:2%;width:min(32%,150px);transition:transform .6s cubic-bezier(.2,.8,.2,1),opacity .4s;transform:translateX(130%);opacity:0}
+.truck.on{transform:none;opacity:1}
+.stamp{position:absolute;left:2%;top:14%;transform:rotate(-12deg) scale(.6);opacity:0;transition:.35s;border:3px solid var(--crim);color:var(--crim);padding:6px 12px;border-radius:8px;font:900 22px/1 Archivo,sans-serif;font-stretch:115%;background:rgba(255,255,255,.6)}
+.stamp small{display:block;font:600 11.5px Inter,sans-serif;margin-top:4px;letter-spacing:0}
+.stamp.on{opacity:1;transform:rotate(-12deg) scale(1)}
+.tline{height:54px;position:relative}
+.tline svg{position:absolute;inset:0;width:100%;height:100%}
+.hint{display:flex;justify-content:space-between;gap:12px;font-size:12.5px;color:var(--mut);margin-top:4px}
+.tone-week{background:var(--pink)}.tone-fri{background:#F5D5DC}.tone-end{background:#F1C6D0}.tone-out{background:#EBB1BE}
+/* panels */
+.pgrid{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.7fr) minmax(0,.95fr);gap:clamp(20px,3vw,40px);align-items:start}
+.sl{margin-bottom:18px}
+.sl label{display:flex;justify-content:space-between;font-weight:600;font-size:14px;margin-bottom:6px}
+.sl output{font-variant-numeric:tabular-nums}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:28px;background:transparent}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:4px;background:linear-gradient(var(--crim),var(--crim)) 0/var(--p,50%) 100% no-repeat,#ecd3d9}
+input[type=range]::-moz-range-track{height:4px;border-radius:4px;background:#ecd3d9}
+input[type=range]::-moz-range-progress{height:4px;background:var(--crim)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:var(--crim);margin-top:-9px;border:3px solid #fff;box-shadow:0 0 0 1px var(--crim)}
+input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:var(--crim);border:3px solid #fff}
+input[type=range]:disabled{opacity:.35}
+.lab{font-weight:600;font-size:14px;margin:16px 0 8px}
+.warn{font-size:13px;color:var(--crim);margin-top:10px;min-height:1.2em}
+.fig{position:relative;min-height:300px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+svg text{font-family:Inter,sans-serif;font-size:12px;fill:var(--mut)}
+.tally{display:grid;grid-template-columns:1fr 1fr;gap:18px 16px}
+.tally b{display:block;font:900 clamp(28px,3.2vw,40px)/1 Archivo,sans-serif;font-stretch:112%;letter-spacing:-.03em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tally span{font-size:12.5px;color:var(--mut)}
+.receipt{margin-top:22px;padding:16px 18px;background:var(--blush);border-radius:4px;font:13px/1.7 "JetBrains Mono",monospace;border-top:2px dashed #d9b5bf;border-bottom:2px dashed #d9b5bf}
+.receipt div{display:flex;justify-content:space-between;gap:10px}
+.receipt .t{border-top:1px solid #d9b5bf;margin-top:6px;padding-top:6px;font-weight:600}
+.verdict{margin-top:14px;font-size:14px;font-weight:600}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:#fff;font-size:12.5px;line-height:1.45;padding:8px 10px;border-radius:6px;white-space:nowrap;z-index:5;transform:translate(-50%,calc(-100% - 10px));opacity:0;transition:opacity .12s}
+.tip.on{opacity:1}
+/* search */
+.funnel .cap{position:absolute;left:var(--g);top:clamp(16px,3vh,28px);max-width:min(560px,90%);z-index:3}
+.funnel .cap h2{font:900 clamp(30px,4.4vw,58px)/1 Archivo,sans-serif;font-stretch:115%;letter-spacing:-.03em;color:var(--crim)}
+.funnel .cap p{margin-top:8px;font-size:15px;max-width:480px}
+.field{position:absolute;left:var(--g);right:var(--gr);top:clamp(150px,24vh,210px);bottom:56px}
+.mb{position:absolute;left:0;top:0;border-radius:30% 30% 22% 22%/12% 12% 8% 8%;background:var(--crim);transition:transform .8s cubic-bezier(.2,.8,.2,1),width .8s,height .8s,opacity .5s,background-color .5s;will-change:transform}
+.mb::before{content:"";position:absolute;left:22%;right:22%;top:-14%;height:16%;min-height:2px;border-radius:2px;background:var(--dark)}
+.mb.x{background:#cdbfc4}
+.steps{position:absolute;left:var(--g);bottom:16px;display:flex;gap:8px;font-size:12.5px;color:var(--mut);flex-wrap:wrap}
+.steps i{font-style:normal;padding:3px 10px;border-radius:999px;border:1px solid #d7b8c0}
+.steps i.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.hm{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:start}
+.card{border:1px solid var(--line);border-radius:12px;padding:20px;background:#fff}
+.card h3{font:800 26px/1.05 Archivo,sans-serif;font-stretch:112%;letter-spacing:-.02em}
+.legend{display:flex;align-items:center;gap:10px;font-size:12.5px;color:var(--mut);flex-wrap:wrap}
+.ramp{width:120px;height:10px;border-radius:2px;background:linear-gradient(90deg,#f6dbe2,#8C1D3B)}
+.sw{display:inline-block;width:14px;height:10px;border-radius:2px;vertical-align:-1px;margin-right:4px}
+.prog{height:4px;background:rgba(43,21,32,.12);border-radius:4px;overflow:hidden;margin-top:10px}
+.prog i{display:block;height:100%;width:0;background:var(--crim);transition:width .1s}
+.status{font-size:13px;margin-top:8px;min-height:1.3em}
+/* office */
+.office{display:grid;grid-template-columns:190px minmax(0,1.5fr) minmax(0,1fr);gap:20px;align-items:start}
+.files{display:flex;flex-direction:column;gap:2px;font:13px "JetBrains Mono",monospace}
+.files button{text-align:left;padding:7px 10px;border:0;border-radius:6px;background:none;overflow-wrap:anywhere}
+.files button:hover{background:var(--blush)}
+.files button[aria-pressed=true]{background:var(--crim);color:#fff}
+.code{background:#24121a;color:#f2e4e9;border-radius:12px;overflow:hidden}
+.code .bar,.term .bar{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px;font-size:12.5px;color:#c7a7b3;border-bottom:1px solid #3d2430}
+.code pre{margin:0;height:min(620px,70svh);overflow:auto;padding:10px 0;font:12.5px/1.65 "JetBrains Mono",monospace;tab-size:4}
+.ln{display:block;padding:0 16px 0 0;white-space:pre}
+.ln i{display:inline-block;width:46px;text-align:right;padding-right:14px;color:#7f5f6c;font-style:normal;user-select:none}
+.ln.hl{background:rgba(240,138,165,.18);box-shadow:inset 3px 0 #f08aa5}
+.k{color:#f08aa5}.s{color:#f6c58f}.c{color:#8f7480;font-style:italic}.n{color:#a9d8c6}.f{color:#f9e0e8;font-weight:600}
+.term{background:#140d10;color:#d9f2df;border-radius:12px;overflow:hidden}
+.term pre{margin:0;height:300px;overflow:auto;padding:10px 14px;font:11.5px/1.6 "JetBrains Mono",monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.term .ok{color:#6ee7a0}
+.checks{margin-top:16px;display:grid;gap:8px}
+.check{display:grid;grid-template-columns:26px minmax(0,1fr);gap:8px;font-size:13.5px;align-items:start}
+.check i{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:700;background:#eee;color:#999}
+.check.ok i{background:#1f8a4c;color:#fff}.check.bad i{background:var(--crim);color:#fff}
+.check small{display:block;color:var(--mut)}
+.mini{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:clamp(20px,3vw,36px);align-items:start}
+.mini pre{margin:0;background:#24121a;color:#f2e4e9;border-radius:12px;padding:10px 0;font:12px/1.6 "JetBrains Mono",monospace;overflow-x:auto}
+.state{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0}
+.state div{background:var(--blush);border-radius:10px;padding:10px 12px}
+.state b{display:block;font:900 26px/1 Archivo,sans-serif;font-stretch:112%;font-variant-numeric:tabular-nums}
+.state span{font-size:12px;color:var(--mut)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{padding:6px 7px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-weight:600;color:var(--mut);font-size:12px}
+th:first-child,td:first-child{text-align:left}
+tr.cur td{background:var(--pink)}
+tr.fut td{color:#c4b2b9}
+tfoot td{font-weight:700;border-top:2px solid var(--ink)}
+/* story */
+.story{position:relative}
+.pin{position:sticky;top:var(--nav);height:calc(100svh - var(--nav));margin-bottom:calc(-100svh + var(--nav));pointer-events:none;z-index:3}
+.pin .bwrap{height:min(70%,500px);transition:transform .9s cubic-bezier(.2,.8,.2,1),left .9s cubic-bezier(.2,.8,.2,1),top .9s cubic-bezier(.2,.8,.2,1)}
+.sec{position:relative;min-height:calc(100svh - var(--nav));display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.9fr) minmax(0,.8fr);grid-template-rows:auto 1fr auto;column-gap:clamp(16px,3vw,40px);padding:clamp(20px,4vh,40px) var(--gr) clamp(24px,5vh,48px) var(--g);transition:background-color .4s}
+.sec .word{grid-column:1/-1;grid-row:1;font-size:clamp(58px,11vw,170px);z-index:1;position:relative}
+.sec .copy{grid-column:1;grid-row:2;align-self:center;z-index:4;max-width:400px}
+.sec .copy p{font-size:16px;margin-top:10px}
+.sec .copy .lead{font-size:18.5px;line-height:1.45;margin-top:0}
+.sec .spec{grid-column:3;grid-row:2;align-self:center;z-index:4}
+.sec .num{grid-column:1/-1;grid-row:3;font-size:13px;color:var(--mut);z-index:4;display:flex;justify-content:space-between;gap:12px}
+.sec .doodle{position:absolute;left:33%;top:12%;width:34%;height:78%;z-index:2;pointer-events:none}
+.sec.tall{min-height:auto;display:block;padding:0}
+.sec.tall .stick{position:sticky;top:var(--nav);height:calc(100svh - var(--nav));display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.9fr) minmax(0,.8fr);grid-template-rows:auto 1fr auto;column-gap:clamp(16px,3vw,40px);padding:clamp(20px,4vh,40px) var(--gr) clamp(24px,5vh,48px) var(--g)}
+.dem{height:90px;margin-top:16px;position:relative}
+.dem svg{position:absolute;inset:0;width:100%;height:100%}
+.dark{background:var(--dark);color:#f6e7ec}
+.dark .num{color:#cfb2bd}
+.yes{color:#1f7a45;font-weight:700}.no{color:var(--crim);font-weight:700}
+.foot2{font-size:12.5px;color:var(--mut);padding-block:28px}
+
+/* liquid glass layer */
+.glc{position:absolute;inset:0;width:100%;height:100%;display:block}
+.gl .bwrap{visibility:hidden}
+.gl .hero .word,.gl .sec .word{color:transparent!important}
+.sec .word{white-space:nowrap}
+.glass,.hero .spec,.sec .spec,.card,.state div,.btn.o,.chip:not([aria-pressed=true]),.nav{background:linear-gradient(135deg,rgba(255,255,255,.58),rgba(255,255,255,.16));-webkit-backdrop-filter:blur(16px) saturate(180%);backdrop-filter:blur(16px) saturate(180%);backdrop-filter:url(#lg) blur(14px) saturate(180%);border:1px solid rgba(255,255,255,.75);box-shadow:inset 0 1px 0 rgba(255,255,255,.95),inset 0 -1px 0 rgba(255,255,255,.3),inset 0 0 24px rgba(255,255,255,.25),0 12px 32px rgba(58,20,36,.10)}
+.nav{position:sticky;margin:0;border-radius:0;border-width:0 0 1px}
+.hero .spec,.sec .spec{padding:18px 22px 8px;border-radius:22px;position:relative}
+.hero .spec .r,.sec .spec .r{border-top-color:rgba(58,20,36,.22)}
+.dark .spec{background:linear-gradient(135deg,rgba(255,255,255,.16),rgba(255,255,255,.04));border-color:rgba(255,255,255,.25)}
+.btn.o{border-color:rgba(43,21,32,.55)}
+.chip:not([aria-pressed=true]){border-color:rgba(43,21,32,.22)}
+.blob{grid-column:3;grid-row:1/3;align-self:center;justify-self:end;border-radius:50%;z-index:2;pointer-events:none}
+.blob.b1{width:230px;height:230px;margin-right:-50px;transform:translateY(-120px);background:radial-gradient(circle at 32% 30%,#ffd1dc,#c45a76 70%)}
+.blob.b2{width:120px;height:120px;margin-right:220px;transform:translateY(140px);background:radial-gradient(circle at 32% 30%,#e9c6ee,#7A3A78 75%)}
+.xl{position:absolute;left:0;top:0;z-index:3;padding-left:36px;font-size:12.5px;color:#4a2a38;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap}
+.xl::before{content:"";position:absolute;left:0;top:50%;width:28px;border-top:1.5px solid #2B1520}
+.xl b{display:block;font:800 17px Archivo,sans-serif;font-stretch:112%;color:#2B1520}
+.land{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr) minmax(0,330px);gap:clamp(16px,2.4vw,32px);height:100%;align-items:center;padding:20px var(--gr) 20px var(--g)}
+.lfig{position:relative;height:100%;min-height:420px}
+.lfig>.fig{position:absolute;inset:0}
+.gl .lfig>.fig{display:none}
+.pinlab{position:absolute;left:0;top:0;z-index:3;pointer-events:none;transform-origin:0 0;padding:6px 10px;border-radius:10px;margin:-48px 0 0 -40px;font-size:12px;background:rgba(255,255,255,.7);backdrop-filter:blur(10px);border:1px solid #fff;white-space:nowrap;display:none}
+.gl .pinlab{display:block}
+.pinlab b{font:800 15px Archivo,sans-serif;font-stretch:112%;display:block;color:var(--crim)}
+.axes span{position:absolute;left:0;top:0;z-index:3;font-size:11px;color:var(--mut);pointer-events:none;white-space:nowrap}
+.axes .ax{font-weight:600;color:var(--ink)}
+.lcopy p{margin:10px 0 16px;font-size:15px}
+@media (max-width:1000px){
+ .pgrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .pgrid .chartcol{grid-column:1/-1;grid-row:1}
+ .office{grid-template-columns:minmax(0,1fr)}
+ .files{flex-direction:row;flex-wrap:wrap}
+ .hm{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:760px){
+ .nav small{display:none}
+ .nav{gap:10px}
+ .hero{grid-template-columns:minmax(0,1fr) minmax(0,.8fr);grid-template-rows:auto minmax(0,1fr) auto auto}
+ .hero .word{grid-column:1/-1}
+ .hero .scene{grid-column:2;grid-row:2}
+ .hero .copy{grid-column:1;grid-row:2;align-self:center}
+ .hero .copy p{font-size:14px}
+ .hero .spec{grid-column:1/-1;grid-row:3;display:grid;grid-template-columns:1fr 1fr;column-gap:16px;font-size:12.5px}
+ .hero .spec .h{grid-column:1/-1;padding-bottom:4px;font-size:18px}
+ .hero .spec .r{padding:5px 0}
+ .hero .spec .r.x{display:none}
+ .hero .foot{grid-row:4}
+ .pgrid{grid-template-columns:minmax(0,1fr)}
+ .sec,.sec.tall .stick{grid-template-columns:minmax(0,1fr) minmax(0,.55fr);grid-template-rows:auto auto auto 1fr}
+ .sec .copy{grid-column:1;grid-row:2}
+ .sec .spec{grid-column:1/-1;grid-row:3;margin-top:18px}
+ .sec .num{grid-row:4;align-self:end}
+ .sec .doodle{left:55%;width:45%;top:8%;height:40%}
+ .mini{grid-template-columns:minmax(0,1fr)}
+ .state{grid-template-columns:repeat(2,minmax(0,1fr))}
+ table{font-size:12px}th,td{padding:5px 4px}
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+</style>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/FontLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/geometries/TextGeometry.js"></script>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<filter id="lg" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.006 0.011" numOctaves="2" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="26" xChannelSelector="R" yChannelSelector="G"/></filter>
+<linearGradient id="gSteel" x1="0" x2="1"><stop offset="0" stop-color="#5a0f24"/><stop offset=".3" stop-color="#9a2747"/><stop offset=".43" stop-color="#c45a76"/><stop offset=".62" stop-color="#8C1D3B"/><stop offset="1" stop-color="#4a0c1e"/></linearGradient>
+<linearGradient id="gEmpty" x1="0" x2="1"><stop offset="0" stop-color="#d9a9b6"/><stop offset=".42" stop-color="#f7e3e8"/><stop offset="1" stop-color="#cf9cab"/></linearGradient>
+<linearGradient id="gShade" x1="0" x2="1"><stop offset="0" stop-color="#2a0712" stop-opacity=".35"/><stop offset=".3" stop-color="#fff" stop-opacity="0"/><stop offset=".75" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#2a0712" stop-opacity=".4"/></linearGradient>
+<linearGradient id="gCap" x1="0" x2="1"><stop offset="0" stop-color="#1c0b12"/><stop offset=".4" stop-color="#4f2c3a"/><stop offset="1" stop-color="#140810"/></linearGradient>
+<linearGradient id="gRing" x1="0" x2="1"><stop offset="0" stop-color="#8b8287"/><stop offset=".4" stop-color="#f4eff1"/><stop offset="1" stop-color="#6d6469"/></linearGradient>
+<pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#eee7e9"/><line x1="0" y1="0" x2="0" y2="6" stroke="#d3c5ca" stroke-width="2"/></pattern>
+<symbol id="flower" viewBox="-20 -20 40 40"><g fill="none" stroke="#2B1520" stroke-width="1.3" stroke-linecap="round"><path d="M0 0C-4-9 4-14 0-17M0 0C9-4 14 4 17 0M0 0C4 9-4 14 0 17M0 0C-9 4-14-4-17 0"/><circle r="1.6" fill="#2B1520"/></g></symbol>
+</defs></svg>
+
+<header class="nav">
+ <a class="logo" href="#store">Surfside Supply Co.</a>
+ <nav class="tabs" aria-label="Sections">
+  <a href="#store" data-v="store">Store</a><a href="#search" data-v="search">Policy search</a><a href="#office" data-v="office">Back office</a><a href="#story" data-v="story">Report story</a>
+ </nav>
+ <small>Skills Assignment 3 · Case 3 · Calala Beckers</small>
+</header>
+<div class="load" id="load">Opening the shop…</div>
+
+<main>
+<!-- ================= STORE ================= -->
+<section id="v-store" data-view="store">
+ <div class="scrolly" id="storeScroll" style="height:calc(100svh + 3400px)">
+  <div class="stage tone-week" id="storeStage">
+   <div class="hero">
+    <div class="word w" id="stWord" style="color:var(--crim)">SB-750</div>
+    <div class="scene" id="stScene">
+     <svg viewBox="0 0 400 400" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+      <circle cx="170" cy="225" r="118" fill="#E9B8C6" id="blob1"/><circle cx="282" cy="168" r="78" fill="#E3A9BA" id="blob2"/><circle cx="262" cy="302" r="60" fill="#EEC6D1"/>
+      <use href="#flower" x="48" y="112" width="52" height="52"/><use href="#flower" x="304" y="248" width="42" height="42"/><use href="#flower" x="248" y="56" width="32" height="32"/>
+      <path d="M78 300q14-10 4-24q-10-14 6-26M90 312q16-12 6-28" fill="none" stroke="#2B1520" stroke-width="1.3" stroke-linecap="round"/>
+     </svg>
+     <div class="bwrap" id="stBottle"></div>
+     <div class="stamp" id="stStamp">SOLD OUT<small id="stStampT"></small></div>
+     <svg class="truck" id="stTruck" viewBox="0 0 200 110" aria-hidden="true"><rect x="2" y="8" width="128" height="72" rx="8" fill="#fff" stroke="#8C1D3B" stroke-width="3"/><text x="66" y="45" text-anchor="middle" style="font:900 26px Archivo,sans-serif;fill:#8C1D3B" id="stTruckT">+50</text><text x="66" y="66" text-anchor="middle" style="font-size:11px;fill:#6f5a64">delivery</text><path d="M130 28h38l26 30v22h-64z" fill="#8C1D3B"/><rect x="140" y="36" width="26" height="18" rx="3" fill="#F6DCE2"/><circle cx="34" cy="86" r="14" fill="#2B1520"/><circle cx="34" cy="86" r="5" fill="#ccc"/><circle cx="164" cy="86" r="14" fill="#2B1520"/><circle cx="164" cy="86" r="5" fill="#ccc"/></svg>
+    </div>
+    <div class="copy"><div class="kick" id="stKick">750 mL insulated bottle · Surfside Supply Co.</div><p id="stCopy">Scroll down to open the shop. Each step down is one day of the 90-day course data.</p>
+     <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap"><button class="btn" id="stPlay">▶ Play the 90 days</button><button class="btn o" id="stPanelBtn">Change the policy</button></div></div>
+    <i class="blob b1"></i><i class="blob b2"></i><div class="spec" id="stSpec"></div>
+    <div class="foot"><div class="tline"><svg id="stLine" aria-label="Stock at the end of each day"></svg></div><div class="hint"><span id="stSet">Core 90-day demand · reorder at 110, order 50</span><span>Scroll to move through the days ↓</span></div></div>
+   </div>
+  </div>
+ </div>
+
+ <div class="band" id="panel" style="background:#fff">
+  <div class="in">
+   <div style="display:flex;justify-content:space-between;align-items:end;gap:20px;flex-wrap:wrap;margin-bottom:24px">
+    <div><div class="kick">Manager's panel</div><h2 class="w" style="font-size:clamp(34px,4.4vw,56px);color:var(--dark)" id="pTitle">Reorder at 110, order 50</h2></div>
+    <div class="chips" role="group" aria-label="Presets"><button class="chip" data-preset="110,50">My winner 110 / 50</button><button class="chip" data-preset="100,275">Cheapest 100 / 275</button><button class="chip" data-preset="weekly">Weekly 125 every Monday</button></div>
+   </div>
+   <div class="pgrid">
+    <div>
+     <div class="sl"><label for="rop">Reorder point <output id="ropO">110</output></label><input type="range" id="rop" min="0" max="250" step="10" value="110"></div>
+     <div class="sl"><label for="qty">Order quantity <output id="qtyO">50</output></label><input type="range" id="qty" min="25" max="375" step="25" value="50"></div>
+     <div class="lab">Demand to play</div>
+     <div class="chips" id="sets" role="group" aria-label="Demand set">
+      <button class="chip" data-set="core">Core 90 days</button><button class="chip" data-set="promo">Promotion spike</button><button class="chip" data-set="highvar">High variability</button><button class="chip" data-set="trend">Upward trend</button><button class="chip" data-set="lead">Variable lead times</button><button class="chip" data-set="sample">Random sample</button>
+     </div>
+     <div class="sl" id="sampleRow" hidden style="margin-top:14px"><label for="sample">Sample (seed) <output id="sampleO">1</output></label><input type="range" id="sample" min="1" max="100" step="1" value="1"></div>
+     <div class="warn" id="warn"></div>
+    </div>
+    <div class="chartcol">
+     <div style="display:flex;justify-content:space-between;gap:12px;font-size:13px;flex-wrap:wrap"><b>Stock at the end of each day, and demand below</b><span style="color:var(--mut)" id="chartKey">dashed line: reorder point (on hand + on order)</span></div>
+     <div class="fig" id="runFig" data-draw="run" style="min-height:330px;margin-top:8px"><svg></svg><div class="tip"></div></div>
+     <div class="hint"><span>Click a day to jump to it in the shop above</span><span id="runNote"></span></div>
+    </div>
+    <div>
+     <div class="tally" id="tally"></div>
+     <div class="receipt" id="receipt"></div>
+     <div class="verdict" id="verdict"></div>
+    </div>
+   </div>
+  </div>
+ </div>
+</section>
+
+<!-- ================= SEARCH ================= -->
+<section id="v-search" data-view="search" hidden>
+ <div style="background:var(--lilac);height:calc(100svh - var(--nav));min-height:560px;position:relative">
+  <div class="hero">
+   <div class="word w" style="color:var(--plum)">110 / 50</div>
+   <div class="scene">
+    <svg viewBox="0 0 400 400" aria-hidden="true"><circle cx="200" cy="200" r="128" fill="#D3B4DC"/><circle cx="92" cy="118" r="52" fill="#C9A1D3"/><circle cx="318" cy="292" r="58" fill="#DDC4E4"/><use href="#flower" x="36" y="250" width="48" height="48"/><use href="#flower" x="326" y="72" width="40" height="40"/><path d="M318 140q12 6 10 20q-2 14 12 20M330 130q14 8 12 24" fill="none" stroke="#2B1520" stroke-width="1.3" stroke-linecap="round"/></svg>
+    <div class="bwrap" id="srBottle" style="transform:translate(-50%,-50%) rotate(10deg)"></div>
+   </div>
+   <div class="copy"><div class="kick">Algorithm 3 · the winner rule</div><p>Reorder when stock on hand plus stock on order falls to 110, and order 50 each time. Of the 167 policies tested, <b id="srQual">97</b> kept stockouts to 3 days or fewer in at least 90 of 100 random demand runs. This one holds the least stock.</p>
+    <div style="margin-top:16px"><button class="btn" id="runSearch">▶ Re-run all 16,700 simulations</button></div>
+    <div class="prog"><i id="srProg" style="width:100%"></i></div><div class="status" id="srStatus"></div></div>
+   <i class="blob b1" style="background:radial-gradient(circle at 32% 30%,#f0d9f4,#7A3A78 72%)"></i><i class="blob b2" style="background:radial-gradient(circle at 32% 30%,#ffd1dc,#A94A60 75%)"></i><div class="spec" id="srSpec" style="color:var(--dark)"></div>
+   <div class="foot"><div class="hint"><span>167 policies × 100 demand samples (seeds 1–100) + the core 90 days</span><span>Scroll to watch 167 become 1 ↓</span></div></div>
+  </div>
+ </div>
+
+ <div class="scrolly" id="funnel" style="height:calc(100svh + 2400px)">
+  <div class="stage funnel" style="background:var(--blush)">
+   <div class="cap"><h2 id="fH">167 policies</h2><p id="fP"></p></div>
+   <div class="field" id="field"></div>
+   <div class="tip" id="fTip"></div>
+   <div class="steps" id="fSteps"><i>All tested</i><i>Rule applied</i><i>Sorted by stock</i><i>Winner</i></div>
+  </div>
+ </div>
+
+ <div class="scrolly" id="landS" style="height:calc(100svh + 1800px)">
+  <div class="stage" style="background:linear-gradient(180deg,#fff 0%,#FBF1F2 100%)">
+   <div class="land">
+    <div class="lcopy">
+     <div class="kick">Every policy tested</div>
+     <h2 class="w" style="font-size:clamp(34px,3.6vw,52px);color:var(--dark)">The policy landscape</h2>
+     <p id="landP"></p>
+     <div class="chips" id="metric" role="group" aria-label="Height and colour by"><button class="chip" data-m="mean_avg_inventory">Average stock</button><button class="chip" data-m="mean_stockout_days">Stockout days</button><button class="chip" data-m="mean_total_cost">Total cost</button></div>
+     <div class="legend" style="margin:14px 0 18px"><span id="lgLo"></span><span class="ramp"></span><span id="lgHi"></span><span><span class="sw" style="background:rgba(230,215,222,.8);border:1px solid #fff"></span>clear glass: fails the rule</span></div>
+     <button class="btn" id="landBtn">Take it apart</button>
+     <div class="hint" style="margin-top:10px"><span>Drag to turn · scroll to pull apart · click a column</span></div>
+    </div>
+    <div class="lfig" id="landFig"><div class="axes"></div><div class="tip" id="landTip"></div><div class="fig" id="hmFig" data-draw="heat"><svg></svg><div class="tip"></div></div></div>
+    <div class="card" id="pick"></div>
+   </div>
+  </div>
+ </div>
+
+ <div class="scrolly" id="limitS" style="height:calc(100svh + 1500px)">
+  <div class="stage" style="background:var(--sand)">
+   <div class="hero">
+    <div class="word w" id="lmWord" style="color:var(--crim)">3 days</div>
+    <div class="scene">
+     <svg viewBox="0 0 400 400" aria-hidden="true"><circle cx="190" cy="215" r="122" fill="#EBD3BD"/><circle cx="300" cy="150" r="64" fill="#E6C8AE"/><use href="#flower" x="60" y="110" width="46" height="46"/><use href="#flower" x="300" y="280" width="40" height="40"/></svg>
+     <div class="bwrap" id="lmBottle"></div>
+    </div>
+    <div class="copy"><div class="kick">How strict should the rule be?</div><p id="lmCopy"></p></div>
+    <i class="blob b1" style="background:radial-gradient(circle at 32% 30%,#ffe3d6,#c9845f 75%)"></i><i class="blob b2"></i><div class="spec" id="lmSpec" style="color:var(--dark)"></div>
+    <div class="foot"><div class="hint"><span id="lmDots"></span><span>Scroll to loosen the limit from 0 to 5 days ↓</span></div></div>
+   </div>
+  </div>
+ </div>
+</section>
+
+<!-- ================= OFFICE ================= -->
+<section id="v-office" data-view="office" hidden>
+ <div style="background:var(--sand);position:relative;overflow:hidden">
+  <div class="hero" style="height:auto;min-height:420px">
+   <div class="word w" id="ofWord" style="color:var(--dark)">102 tests</div>
+   <div class="scene" style="min-height:300px">
+    <svg viewBox="0 0 400 400" aria-hidden="true"><circle cx="200" cy="210" r="120" fill="#E9D2BC"/><circle cx="96" cy="130" r="46" fill="#E3C6AA"/><use href="#flower" x="300" y="90" width="44" height="44"/></svg>
+    <div class="bwrap" id="ofBottle" style="transform:translate(-50%,-50%) rotate(-6deg)"></div>
+   </div>
+   <div class="copy"><div class="kick">The back office</div><p>The Python from the GitHub repo, the real test run, and live checks that this page's engine gives exactly the same answers as the Python.</p><p style="margin-top:12px"><a href="https://github.com/CalalaB/thinking-with-ai/tree/main/inventory-reorder" class="btn o" style="text-decoration:none">Open the repo on GitHub ↗</a></p></div>
+   <i class="blob b1" style="background:radial-gradient(circle at 32% 30%,#ffe3d6,#c9845f 75%)"></i><div class="spec" id="ofSpec" style="color:var(--dark)"></div>
+  </div>
+ </div>
+ <div class="band">
+  <div class="in office">
+   <div class="files" id="files" role="group" aria-label="Files"></div>
+   <div class="code"><div class="bar"><span id="fname"></span><a id="flink" style="color:#f3c3d0">View on GitHub ↗</a></div><pre id="viewer"></pre></div>
+   <div>
+    <div class="term"><div class="bar"><span>$ python -m pytest -v</span><button class="btn" id="runTests" style="min-height:34px;padding:0 14px;background:#8C1D3B;border-color:#8C1D3B">▶ Run tests</button></div><pre id="term"></pre></div>
+    <div class="prog"><i id="tProg"></i></div>
+    <p class="status" id="tNote" style="color:var(--mut)">Replays the real output of <code>python -m pytest -v</code>, captured from the repo on 10 Dec 2026. A web page can't run Python, so the live checks below re-run the numbers in your browser instead.</p>
+    <div class="checks" id="checks"></div>
+   </div>
+  </div>
+ </div>
+ <div class="band" style="background:var(--blush)">
+  <div class="in">
+   <div class="kick">Appendix B, step by step</div>
+   <h2 class="w" style="font-size:clamp(30px,4vw,50px);color:var(--dark)">The Mini_Test hand trace</h2>
+   <p style="max-width:720px;margin-top:8px">14 days from the workbook's Mini_Test sheet: opening stock 60, reorder point 40, order 80, a 2-day lead time. Step through it to see which lines of <code>run_days()</code> run each morning, daytime and evening.</p>
+   <div class="mini" style="margin-top:20px">
+    <div>
+     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn o" id="mPrev">◀ Back</button><button class="btn" id="mNext">Next step ▶</button><button class="btn o" id="mPlay">Play</button><button class="btn o" id="mReset">Reset</button></div>
+     <div class="state" id="mState"></div>
+     <pre id="mCode"></pre>
+    </div>
+    <div class="scroll"><table id="mTable"></table></div>
+   </div>
+  </div>
+ </div>
+</section>
+
+<!-- ================= STORY ================= -->
+<section id="v-story" data-view="story" hidden>
+ <div class="story" id="story">
+  <div class="pin"><div class="bwrap" id="pinB"></div></div>
+  <div id="secs"></div>
+ </div>
+</section>
+<div class="foot2 band" style="padding-block:24px;background:#fff"><div class="in">Built from <a href="https://github.com/CalalaB/thinking-with-ai/tree/main/inventory-reorder">CalalaB/thinking-with-ai · inventory-reorder</a>. Demand data: the ENAI11-100 Case 3 workbook (synthetic, made by the course). Surfside Supply Co. is the course's fictional shop.</div></div>
+</main>
+
+<script>
+{
+// ---- Engine: a line-for-line port of run_days(), simulate(), simulate_weekly(),
+// evaluate_policy(), policy_grid() and choose_best() from reorder_simulation.py
+const HOLDING_COST=0.04,ORDER_COST=60,LOST_SALE_COST=18,OPENING_STOCK=120,LEAD_TIME=5;
+const STOCKOUT_LIMIT=3,MIN_PASSES=90,MIN_ORDER=50,STORAGE_LIMIT=400;
+function runDays(demand,rule,opening=OPENING_STOCK,lead=LEAD_TIME,trace=false){
+  const leads=Array.isArray(lead)?lead:[lead];
+  let onHand=opening,pipeline=[],stockoutDays=0,lost=0,orders=0,totalEnd=0,maxOn=opening;
+  const end=[],days=trace?[]:null;
+  for(let day=1;day<=demand.length;day++){
+    let arrived=0;
+    for(const [a,q] of pipeline) if(a===day){onHand+=q;arrived+=q}
+    pipeline=pipeline.filter(([a])=>a!==day);
+    maxOn=Math.max(maxOn,onHand);
+    const start=onHand,dem=demand[day-1],sold=Math.min(onHand,dem),unmet=dem-sold;
+    if(unmet>0){stockoutDays++;lost+=unmet}
+    onHand-=sold;totalEnd+=onHand;end.push(onHand);
+    const position=onHand+pipeline.reduce((s,[,q])=>s+q,0);
+    const qty=rule(day,position);let ordered=0,arrives=null;
+    if(qty>0){const lt=leads[orders%leads.length];arrives=day+lt;pipeline.push([arrives,qty]);orders++;ordered=qty}
+    if(trace)days.push({day,arrived,start,demand:dem,sold,unmet,end:onHand,position,ordered,arrives,
+      pipeline:pipeline.map(p=>p.slice()),cost:totalEnd*HOLDING_COST+orders*ORDER_COST+lost*LOST_SALE_COST,
+      stockoutDays,orders,lost});
+  }
+  const n=demand.length;
+  return {stockout_days:stockoutDays,avg_inventory:totalEnd/n,
+    total_cost:totalEnd*HOLDING_COST+orders*ORDER_COST+lost*LOST_SALE_COST,
+    orders_placed:orders,max_on_hand:maxOn,daily_end_stock:end,lost_units:lost,total_end:totalEnd,days};
+}
+const simulate=(d,rop,q,o,l,t)=>runDays(d,(day,pos)=>pos<=rop?q:0,o,l,t);
+const simulateWeekly=(d,wq,o,l,t)=>runDays(d,(day)=>day%7===1?wq:0,o,l,t);
+// Python 3.12+ sum() of floats uses Neumaier compensated summation; matching it keeps every rounded figure identical
+function pySum(xs){let s=0,c=0;for(const x of xs){const t=s+x;c+=Math.abs(s)>=Math.abs(x)?(s-t)+x:(x-t)+s;s=t}return s+c}
+function policyGrid(){const g=[];for(let r=40;r<=200;r+=10)for(let q=MIN_ORDER;q<=STORAGE_LIMIT-r;q+=25)g.push([r,q]);return g}
+function evaluatePolicy(rop,q,core,samples,limit=STOCKOUT_LIMIT,minPasses=MIN_PASSES){
+  const c=simulate(core,rop,q);let passes=0,worst=0;const soList=[],invs=[],costs=[];
+  for(const s of samples){const r=simulate(s,rop,q);soList.push(r.stockout_days);invs.push(r.avg_inventory);costs.push(r.total_cost);
+    if(r.stockout_days<=limit)passes++;worst=Math.max(worst,r.stockout_days)}
+  const n=samples.length;
+  return {rop,q,core_stockout_days:c.stockout_days,core_avg_inventory:c.avg_inventory,core_total_cost:c.total_cost,
+    core_orders_placed:c.orders_placed,passes,mean_stockout_days:pySum(soList)/n,mean_avg_inventory:pySum(invs)/n,mean_total_cost:pySum(costs)/n,
+    qualifies:passes>=minPasses,worst,soList};
+}
+function chooseBest(results){
+  const c=results.filter(r=>r.qualifies);if(!c.length)return null;
+  return c.slice().sort((a,b)=>a.mean_avg_inventory-b.mean_avg_inventory||a.mean_stockout_days-b.mean_stockout_days||a.rop-b.rop||a.q-b.q)[0];
+}
+// Re-apply the qualifying rule for another stockout limit, using each policy's stored per-run stockouts
+function requalify(results,limit){
+  return results.map(r=>{const passes=r.soList.filter(s=>s<=limit).length;return {...r,passes,qualifies:passes>=MIN_PASSES}});
+}
+// Like Python's round(x, 2): rounds the exact binary value, so 116.195 (stored as 116.19499...) gives 116.19
+const r2=x=>+x.toFixed(2);
+
+
+const $=(s,e=document)=>e.querySelector(s),$$=(s,e=document)=>[...e.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=x=>'$'+x.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const money0=x=>'$'+Math.round(x).toLocaleString('en-US');
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+const REPO='https://github.com/CalalaB/thinking-with-ai/blob/main/inventory-reorder/';
+let D,C,RES,BEST;
+const S={mode:'rop',rop:110,q:50,wq:125,set:'core',sample:1,run:null,day:-1,metric:'mean_avg_inventory',pick:null};
+const SETS={core:'Core 90-day demand',promo:'Promotion spike',highvar:'High variability',trend:'Upward trend (+40%)',lead:'Variable lead times',sample:'Random sample'};
+
+/* ---------- bottle ---------- */
+let bid=0;
+function bottle({level=null,label='SURFSIDE · SB-750',split=0,labels=null}={}){
+ const id='b'+(++bid),body='M30 70q0-18 18-26h24q18 8 18 26v300q0 22-22 22h-16q-22 0-22-22z';
+ const W=labels?340:120;let fill;
+ if(level==null)fill=`<path d="${body}" fill="url(#gSteel)"/>`;
+ else{const y=392-clamp(level,0,1)*348;fill=`<clipPath id="${id}"><path d="${body}"/></clipPath><g clip-path="url(#${id})"><rect x="0" y="0" width="120" height="400" fill="url(#gEmpty)"/><rect x="0" y="${y}" width="120" height="400" fill="url(#gSteel)"/><line x1="0" x2="120" y1="${y}" y2="${y}" stroke="#fff" stroke-opacity=".7" stroke-width="1.5"/></g><path d="${body}" fill="url(#gShade)"/>`}
+ const sp=split,up=`<clipPath id="${id}u"><rect x="0" y="0" width="120" height="210"/></clipPath><clipPath id="${id}l"><rect x="0" y="210" width="120" height="200"/></clipPath>`;
+ const bodyG=sp?`${up}<g transform="translate(0 ${-sp*34})" clip-path="url(#${id}u)">${fill}</g><g clip-path="url(#${id}l)">${fill.replace(/id="b\d+"/,'id="'+id+'z"').replace(/url\(#b\d+\)/,'url(#'+id+'z)')}</g>`:fill;
+ let lab='';
+ if(labels&&sp>0.02){const ys=[[20-sp*110,'cap'],[42-sp*72,'ring'],[140-sp*34,'upper'],[300,'lower']];
+  lab=ys.map(([y],i)=>`<g opacity="${clamp((sp-.15)*1.6,0,1)}"><line x1="104" x2="150" y1="${y}" y2="${y}" stroke="#2B1520" stroke-width="1"/><circle cx="104" cy="${y}" r="2.5" fill="#2B1520"/><text x="158" y="${y-3}" style="font:800 15px Archivo,sans-serif;fill:#2B1520;paint-order:stroke;stroke:#E7D5ED;stroke-width:5px">${esc(labels[i][0])}</text><text x="158" y="${y+14}" style="font-size:11.5px;fill:#5d4652;paint-order:stroke;stroke:#E7D5ED;stroke-width:4px">${esc(labels[i][1])}</text></g>`).join('')}
+ return `<svg viewBox="0 0 ${W} 400" preserveAspectRatio="xMinYMid meet" style="${labels?'width:283%':''}">
+  <g transform="translate(0 ${-sp*110})"><path d="M74 10q26-2 24 18q-2 16-22 14" fill="none" stroke="#2a1219" stroke-width="5" stroke-linecap="round"/><path d="M38 34v-20q0-10 10-10h24q10 0 10 10v20z" fill="url(#gCap)"/></g>
+  <g transform="translate(0 ${-sp*72})"><rect x="34" y="34" width="52" height="16" rx="3" fill="url(#gRing)"/></g>
+  ${bodyG}
+  <g transform="translate(0 ${sp?-sp*34:0})"><rect x="44" y="92" width="7" height="${sp?110:260}" rx="3.5" fill="#fff" opacity=".22"/></g>
+  <text x="60" y="232" text-anchor="middle" transform="rotate(-90 60 232)" style="font:800 13px Archivo,sans-serif;font-stretch:112%;fill:#fff;letter-spacing:1.5px">${esc(label)}</text>
+  ${lab}</svg>`;
+}
+
+/* ---------- views ---------- */
+const VIEWS=['store','search','office','story'];
+function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'store';
+ $$('[data-view]').forEach(s=>s.hidden=s.dataset.view!==v);$$('.tabs a').forEach(a=>a.toggleAttribute('aria-current',a.dataset.v===v)&&a.setAttribute('aria-current','page'));
+ S.view=v;window.scrollTo(0,0);requestAnimationFrame(()=>{drawAll();onScroll()})}
+window.addEventListener('hashchange',route);
+
+/* ---------- figures registry ---------- */
+const DRAW={};
+const ro=new ResizeObserver(es=>es.forEach(e=>{const k=e.target.dataset.draw;if(k&&DRAW[k]&&e.target.offsetParent)DRAW[k](e.target)}));
+function drawAll(){$$('[data-draw]').forEach(f=>{if(f.offsetParent&&DRAW[f.dataset.draw])DRAW[f.dataset.draw](f)});drawLine();}
+
+/* ---------- store ---------- */
+function demandSet(){const c=D.demand.core.demand;
+ switch(S.set){case'promo':return{d:D.demand.promo.demand,l:5,ev:D.demand.promo.event};case'highvar':return{d:D.demand.highvar.demand,l:5};
+ case'trend':return{d:D.demand.trend.demand,l:5};case'lead':return{d:c,l:D.leadTimes};case'sample':return{d:D.samples[S.sample-1],l:5};default:return{d:c,l:5}}}
+function policyName(){return S.mode==='weekly'?`Order ${S.wq} every Monday`:`Reorder at ${S.rop}, order ${S.q}`}
+function rerun(){const {d,l}=demandSet();S.run=S.mode==='weekly'?simulateWeekly(d,S.wq,OPENING_STOCK,l,true):simulate(d,S.rop,S.q,OPENING_STOCK,l,true);
+ S.scale=Math.max(150,S.run.max_on_hand);S.day=-1;syncPanel();drawAll();updateStore(true)}
+function syncPanel(){const r=S.run,w=S.mode==='weekly';
+ $('#rop').value=S.rop;$('#qty').value=w?S.wq:S.q;$('#rop').disabled=w;
+ ['rop','qty','sample'].forEach(i=>{const e=$('#'+i);e.style.setProperty('--p',((e.value-e.min)/(e.max-e.min)*100)+'%')});
+ $('#ropO').textContent=w?'none':S.rop;$('#qtyO').textContent=w?S.wq+' weekly':S.q;$('#sampleO').textContent=S.sample;
+ $('#pTitle').textContent=policyName();$('#sampleRow').hidden=S.set!=='sample';
+ $$('#sets .chip').forEach(b=>b.setAttribute('aria-pressed',b.dataset.set===S.set));
+ $$('[data-preset]').forEach(b=>{const p=b.dataset.preset;b.setAttribute('aria-pressed',p==='weekly'?w:(!w&&p===S.rop+','+S.q))});
+ const inGrid=!w&&S.rop>=40&&S.rop<=200&&S.q>=50&&S.rop+S.q<=400;
+ let warn='';if(!w&&S.q<50)warn='Below the supplier minimum of 50, so it was never tested. ';
+ if(!w&&S.rop+S.q>400)warn+=`ROP + Q = ${S.rop+S.q}, over 400: outside the tested grid. `;
+ if(r.max_on_hand>400)warn+=`Stock reached ${r.max_on_hand}, over the 400-unit storage limit.`;
+ $('#warn').textContent=warn;
+ $('#chartKey').textContent=w?'deliveries every Monday + 5 days':'dashed line: reorder point (on hand + on order)';
+ const hold=r.total_end*HOLDING_COST,ord=r.orders_placed*ORDER_COST,lost=r.lost_units*LOST_SALE_COST;
+ $('#tally').innerHTML=[[r.stockout_days,'stockout days'],[r.avg_inventory.toFixed(1),'average stock'],[r.orders_placed,'orders placed'],[money0(r.total_cost),'total cost']].map(([a,b])=>`<div><b>${a}</b><span>${b}</span></div>`).join('');
+ $('#receipt').innerHTML=`<div><span>Holding ${r.total_end.toLocaleString()} unit-days</span><span>${money(hold)}</span></div><div><span>Ordering ${r.orders_placed} × $60</span><span>${money(ord)}</span></div><div><span>Lost sales ${r.lost_units} × $18</span><span>${money(lost)}</span></div><div class="t"><span>Total, 90 days</span><span>${money(r.total_cost)}</span></div>`;
+ const ok=r.stockout_days<=3;$('#verdict').innerHTML=`<span class="${ok?'yes':'no'}">${ok?'Within':'Over'} the 3-day stockout limit</span> on this run${inGrid&&S.set==='core'?` · in the search this policy ${RES.find(x=>x.rop===S.rop&&x.q===S.q).qualifies?'qualified':'did not qualify'}`:''}.`;
+ $('#runNote').textContent=S.set==='lead'?'Lead times from the LeadTimes_Variable sheet, in order':'';
+ $('#stSet').textContent=`${SETS[S.set]}${S.set==='sample'?' '+S.sample:''} · ${policyName().toLowerCase()}`;
+}
+function storeProgress(){const el=$('#storeScroll'),r=el.getBoundingClientRect(),nav=$('.nav').offsetHeight;return clamp((nav-r.top)/(el.offsetHeight-(innerHeight-nav)),0,1)}
+function fmtDate(i){const d=new Date(D.dates[i]+'T12:00:00');return d.toLocaleDateString('en-AU',{weekday:'short',day:'numeric',month:'short'})}
+function updateStore(force){
+ const day=Math.min(90,Math.floor(storeProgress()*91));if(day===S.day&&!force)return;S.day=day;
+ const r=S.run,t=day?r.days[day-1]:null,stage=$('#storeStage');
+ const wd=t?D.weekday[day-1]:'';stage.className='stage '+(t&&t.unmet?'tone-out':wd==='Sat'||wd==='Sun'?'tone-end':wd==='Fri'?'tone-fri':'tone-week');
+ $('#stWord').textContent=t?`Day ${day}`:'SB-750';
+ const onHand=t?t.end:OPENING_STOCK;
+ if(GL.ok){H.store.b.setLevel(onHand/S.scale);H.store.b.tiltZ=(t&&t.unmet?24:14)*Math.PI/180}else{$('#stBottle').innerHTML=bottle({level:onHand/S.scale});
+ $('#stBottle').style.transform=`translate(-50%,-50%) rotate(${t&&t.unmet?-24:-14}deg)`}
+ $('#stTruck').classList.toggle('on',!!(t&&t.arrived));if(t&&t.arrived)$('#stTruckT').textContent='+'+t.arrived;
+ $('#stStamp').classList.toggle('on',!!(t&&t.unmet));if(t&&t.unmet)$('#stStampT').textContent=`${t.unmet} turned away`;
+ if(!t){$('#stKick').textContent='750 mL insulated bottle · Surfside Supply Co.';$('#stCopy').textContent=`Scroll down to open the shop. Each step down is one day. The shelf starts with ${OPENING_STOCK} bottles and nothing on order.`}
+ else{$('#stKick').textContent=`${fmtDate(day-1)} · ${SETS[S.set]}`;
+  let c=`${t.demand} bottles wanted today. ${t.sold} sold${t.unmet?`, ${t.unmet} turned away`:''}.`;
+  if(t.arrived)c+=` A delivery of ${t.arrived} arrived this morning.`;
+  if(t.ordered)c+=S.mode==='weekly'?` It's Monday, so ${t.ordered} more were ordered, due day ${t.arrives}.`:` Tonight the stock position was ${t.position}, at or below ${S.rop}, so ${t.ordered} more were ordered, due day ${t.arrives}.`;
+  else if(S.mode!=='weekly')c+=` Stock position ${t.position}, above ${S.rop}: no order.`;
+  $('#stCopy').textContent=c}
+ const onWay=t?t.pipeline.reduce((s,p)=>s+p[1],0):0;
+ $('#stSpec').innerHTML=`<div class="h">${t?fmtDate(day-1):'750 mL'}</div>`+[
+  ['wanted today',t?t.demand:'–'],['sold',t?t.sold:'–'],['turned away',t?t.unmet:'–',1],['on the shelf tonight',onHand],['on the way',onWay],['ordered tonight',t?(t.ordered||'–'):'–',1],['stockout days so far',t?t.stockoutDays:0],['running cost',t?money0(t.cost):'$0',1]]
+  .map(([a,b,x])=>`<div class="r${x?' x':''}"><span>${a}</span><b>${b}</b></div>`).join('');
+ const ph=$('#stPh');if(ph&&S.lineX){const x=S.lineX(Math.max(day,1)-1);ph.setAttribute('transform',`translate(${x} 0)`);ph.style.opacity=day?1:0;$('#stPast').setAttribute('width',day?x:0)}
+}
+function drawLine(){const svg=$('#stLine');if(!svg||!svg.clientWidth||!S.run)return;const W=svg.clientWidth,H=svg.clientHeight,r=S.run,e=r.daily_end_stock,mx=S.scale;
+ const X=i=>4+i*(W-8)/89,Y=v=>H-6-v/mx*(H-12);S.lineX=X;
+ const path='M'+e.map((v,i)=>X(i).toFixed(1)+' '+Y(v).toFixed(1)).join('L');
+ const so=r.days.map((t,i)=>t.unmet?`<rect x="${X(i)-1.5}" y="${H-5}" width="3" height="5" fill="#8C1D3B"/>`:'').join('');
+ svg.innerHTML=`<clipPath id="pastC"><rect id="stPast" x="0" y="0" width="0" height="${H}"/></clipPath>${S.mode==='rop'?`<line x1="4" x2="${W-4}" y1="${Y(S.rop)}" y2="${Y(S.rop)}" stroke="#A94A60" stroke-dasharray="3 4" opacity=".7"/>`:''}<path d="${path}" fill="none" stroke="rgba(43,21,32,.18)" stroke-width="1.5"/><path d="${path}" fill="none" stroke="#8C1D3B" stroke-width="2" clip-path="url(#pastC)"/>${so}<g id="stPh" style="opacity:0"><line y1="0" y2="${H}" stroke="#2B1520"/></g>`;
+ S.day=-1;updateStore(true)}
+let playing=0;
+function playDays(){const el=$('#storeScroll'),nav=$('.nav').offsetHeight,top=el.getBoundingClientRect().top+scrollY-nav,len=el.offsetHeight-(innerHeight-nav);
+ const start=storeProgress()>=.999?0:storeProgress(),t0=performance.now(),dur=(1-start)*16000;const id=++playing;
+ if(start===0)window.scrollTo(0,top);
+ const step=n=>{if(id!==playing)return;const p=Math.min(1,start+(n-t0)/dur*(1-start));window.scrollTo(0,top+p*len);if(p<1)requestAnimationFrame(step)};requestAnimationFrame(step)}
+['wheel','touchstart','keydown'].forEach(e=>addEventListener(e,()=>playing++,{passive:true}));
+DRAW.run=f=>{const svg=$('svg',f),tip=$('.tip',f),W=f.clientWidth,H=f.clientHeight,r=S.run,{d}=demandSet(),ev=S.set==='promo'?D.demand.promo.event:null;
+ const m={l:36,r:8,t:10,b:22},split=H*.66,mx=Math.max(S.scale,...r.daily_end_stock),dm=Math.max(...d,10);
+ const X=i=>m.l+(i+.5)*(W-m.l-m.r)/90,bw=Math.max(1,(W-m.l-m.r)/90-1.5),Y=v=>split-14-v/mx*(split-14-m.t),YD=v=>H-m.b-v/dm*(H-m.b-split-6);
+ const ticks=[0,Math.round(mx/2/50)*50,Math.floor(mx/50)*50].filter((v,i,a)=>a.indexOf(v)===i);
+ let s=ticks.map(v=>`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="#f0e1e5"/><text x="${m.l-6}" y="${Y(v)+4}" text-anchor="end">${v}</text>`).join('');
+ if(ev)ev.forEach((e,i)=>{if(e)s+=`<rect x="${X(i)-bw/2-1}" y="${m.t}" width="${bw+2}" height="${H-m.b-m.t}" fill="#F6DCE2"/>`});
+ if(S.mode==='rop')s+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(S.rop)}" y2="${Y(S.rop)}" stroke="#A94A60" stroke-dasharray="4 4"/><text x="${W-m.r}" y="${Y(S.rop)-5}" text-anchor="end" style="fill:#A94A60">reorder point ${S.rop}</text>`;
+ const area='M'+X(0)+' '+Y(0)+r.daily_end_stock.map((v,i)=>'L'+X(i).toFixed(1)+' '+Y(v).toFixed(1)).join('')+'L'+X(89)+' '+Y(0)+'Z';
+ s+=`<path d="${area}" fill="#8C1D3B" opacity=".1"/><path d="${area.replace(/^M[^L]+L/,'M').replace(/L[^L]+Z$/,'')}" fill="none" stroke="#8C1D3B" stroke-width="2"/>`;
+ r.days.forEach((t,i)=>{if(t.arrived)s+=`<circle cx="${X(i)}" cy="${Y(0)+7}" r="2.6" fill="#7A3A78"/>`});
+ s+=`<text x="${m.l}" y="${split+4}" style="font-weight:600;fill:#2B1520">Demand</text>`;
+ d.forEach((v,i)=>{const t=r.days[i];s+=`<rect x="${X(i)-bw/2}" y="${YD(t.sold)}" width="${bw}" height="${H-m.b-YD(t.sold)}" fill="#d9bcc4"/>`;if(t.unmet)s+=`<rect x="${X(i)-bw/2}" y="${YD(v)}" width="${bw}" height="${YD(t.sold)-YD(v)}" fill="#8C1D3B"/>`});
+ [1,30,60,90].forEach(dd=>s+=`<text x="${X(dd-1)}" y="${H-5}" text-anchor="middle">Day ${dd}</text>`);
+ s+=`<text x="${W-m.r}" y="${split+4}" text-anchor="end">● delivery · <tspan style="fill:#8C1D3B">■</tspan> turned away${ev?' · pink band: promotion':''}</text>`;
+ s+=`<line id="rcH" y1="${m.t}" y2="${H-m.b}" stroke="#2B1520" opacity="0"/><rect x="${m.l}" y="0" width="${W-m.l-m.r}" height="${H}" fill="transparent" id="rcHit" style="cursor:pointer"/>`;
+ svg.innerHTML=s;const hit=$('#rcHit',svg),hl=$('#rcH',svg);
+ const at=ev=>clamp(Math.floor((ev.clientX-svg.getBoundingClientRect().left-m.l)/((W-m.l-m.r)/90)),0,89);
+ hit.onpointermove=e=>{const i=at(e),t=r.days[i];hl.setAttribute('x1',X(i));hl.setAttribute('x2',X(i));hl.setAttribute('opacity',.4);
+  tip.innerHTML=`<b>Day ${i+1}</b> · ${esc(fmtDate(i))}<br>wanted ${t.demand} · sold ${t.sold}${t.unmet?` · <b>${t.unmet} turned away</b>`:''}<br>end stock ${t.end} · position ${t.position}${t.arrived?`<br>delivery +${t.arrived}`:''}${t.ordered?`<br>ordered ${t.ordered} (due day ${t.arrives})`:''}`;
+  tip.style.left=clamp(X(i),90,W-90)+'px';tip.style.top=Math.max(Y(t.end),60)+'px';tip.classList.add('on')};
+ hit.onpointerleave=()=>{tip.classList.remove('on');hl.setAttribute('opacity',0)};
+ hit.onclick=e=>{jumpDay(at(e)+1)}};
+function jumpDay(day){const el=$('#storeScroll'),nav=$('.nav').offsetHeight,top=el.getBoundingClientRect().top+scrollY-nav,len=el.offsetHeight-(innerHeight-nav);window.scrollTo({top:top+(day+.5)/91*len,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
+
+/* ---------- search ---------- */
+const fmtP=r=>`${r.rop} / ${r.q}`;
+function specHTML(title,rows){return `<div class="h">${esc(title)}</div>`+rows.map(([a,b])=>`<div class="r"><span>${a}</span><b>${b}</b></div>`).join('')}
+function searchHero(){const b=BEST;$('#srBottle').innerHTML=bottle({label:'ROP 110 · Q 50'});$('#srQual').textContent=RES.filter(r=>r.qualifies).length;
+ $('#srSpec').innerHTML=specHTML('Across 100 runs',[['runs within the limit',b.passes+' / 100'],['average stock held',b.mean_avg_inventory.toFixed(2)],['mean stockout days',b.mean_stockout_days.toFixed(2)],['worst run',b.worst+' days'],['mean total cost',money(b.mean_total_cost)],['core 90 days',`${b.core_stockout_days} stockouts · ${money(b.core_total_cost)}`]])}
+function compareCSV(res){let rows=0;const cols=['passes','mean_stockout_days','mean_avg_inventory','mean_total_cost','core_stockout_days','core_avg_inventory','core_total_cost','core_orders_placed'];
+ D.results.forEach((row,i)=>{const r=res[i];if(r&&+row.rop===r.rop&&+row.q===r.q&&(row.qualifies==='True')===r.qualifies&&cols.every(c=>Math.abs(r2(r[c])-(+row[c]))<1e-9))rows++});return rows}
+function runSearchAnimated(){const btn=$('#runSearch'),bar=$('#srProg'),st=$('#srStatus'),grid=policyGrid(),out=[];btn.disabled=true;let i=0;bar.style.width='0';
+ const tick=()=>{const t0=performance.now();while(i<grid.length&&performance.now()-t0<12){out.push(evaluatePolicy(grid[i][0],grid[i][1],D.demand.core.demand,D.samples));i++}
+  bar.style.width=(i/grid.length*100)+'%';st.textContent=`${(i*100).toLocaleString()} of 16,700 runs · policy ${grid[Math.min(i,grid.length-1)].join(' / ')}`;
+  if(i<grid.length)setTimeout(tick,16);else{const ok=compareCSV(out),b=chooseBest(out);st.innerHTML=`Done. Winner <b>${fmtP(b)}</b>, ${out.filter(r=>r.qualifies).length} qualifying. <b>${ok} / 167</b> rows match <code>results/results.csv</code> exactly.`;btn.disabled=false}};tick()}
+/* funnel */
+let FB=[];
+function buildFunnel(){const f=$('#field');f.innerHTML=RES.map((r,i)=>`<div class="mb" data-i="${i}"></div>`).join('');FB=$$('.mb',f);
+ FB.forEach(b=>{b.onpointerenter=e=>{const r=RES[b.dataset.i],t=$('#fTip');t.innerHTML=`<b>ROP ${r.rop}, Q ${r.q}</b><br>${r.passes}/100 runs within limit · stock ${r.mean_avg_inventory.toFixed(1)}`;const fr=$('#field').getBoundingClientRect(),br=b.getBoundingClientRect(),sr=t.parentElement.getBoundingClientRect();t.style.left=clamp(br.left+br.width/2-sr.left,100,sr.width-100)+'px';t.style.top=(br.top-sr.top)+'px';t.classList.add('on')};b.onpointerleave=()=>$('#fTip').classList.remove('on')});S.fstep=-1}
+function layoutFunnel(step){const f=$('#field'),W=f.clientWidth,H=f.clientHeight;if(!W)return;
+ const rops=[...new Set(RES.map(r=>r.rop))],qs=[...new Set(RES.map(r=>r.q))].sort((a,b)=>a-b);
+ const cell=Math.min(W/qs.length,H/rops.length),gx=(W-cell*qs.length)/2;
+ const qual=RES.filter(r=>r.qualifies).sort((a,b)=>a.mean_avg_inventory-b.mean_avg_inventory||a.mean_stockout_days-b.mean_stockout_days||a.rop-b.rop||a.q-b.q);
+ const rowsN=W<700?3:1,per=Math.ceil(qual.length/rowsN),bw=W/per,maxInv=Math.max(...qual.map(r=>r.mean_avg_inventory)),rowH=H/rowsN;
+ FB.forEach(b=>{const r=RES[b.dataset.i],qi=qual.indexOf(r);let x,y,w,h,op=1,grey=false,z=1;
+  const gw=cell*.42,gh=cell*.8;
+  if(step<=1||qi<0&&step>=2){x=gx+qs.indexOf(r.q)*cell+(cell-gw)/2;y=rops.indexOf(r.rop)*cell+(cell-gh)/2;w=gw;h=gh;
+   if(step>=1&&!r.qualifies){grey=true;op=step>=2?0:.55}}
+  else{const row=Math.floor(qi/per),col=qi%per;w=Math.max(2,bw*.62);h=Math.max(8,(r.mean_avg_inventory/maxInv)*(rowH-26));x=col*bw+(bw-w)/2;y=(row+1)*rowH-h-14;
+   if(step>=3&&r!==BEST)op=.12;
+   if(step>=3&&r===BEST){h=Math.min(H*.9,H);w=h*.3;x=W/2-w/2;y=(H-h)/2;z=5}}
+  b.style.width=w+'px';b.style.height=h+'px';b.style.transform=`translate(${x}px,${y}px)`;b.style.opacity=op;b.style.zIndex=z;b.classList.toggle('x',grey);b.style.pointerEvents=op<.3?'none':'auto'});
+ S.fstep=step}
+function funnelCopy(step){const n=RES.length,q=RES.filter(r=>r.qualifies).length,b=BEST;
+ const c=[[`${n} policies`,`Every reorder point from 40 to 200 and every order quantity from 50 up in steps of 25, keeping ROP + Q at or under the 400-unit storage limit. Each one runs over the same 100 random 90-day demand series.`],
+ [`${n-q} fail the rule`,`A policy qualifies only if at least 90 of its 100 runs have 3 stockout days or fewer. The greyed bottles turned customers away too often.`],
+ [`${q} qualify, sorted`,`The survivors, lined up by the stock they hold on average, from least to most. Bottle height is average stock.`],
+ [`${fmtP(b)} wins`,`The leanest qualifying policy: ${b.mean_avg_inventory.toFixed(1)} units held on average, ${b.mean_stockout_days.toFixed(2)} stockout days, ${b.passes} of 100 runs within the limit. Ties would go to fewer stockouts, then the lower reorder point.`]][step];
+ $('#fH').textContent=c[0];$('#fP').textContent=c[1];$$('#fSteps i').forEach((e,i)=>e.classList.toggle('on',i===step))}
+function progOf(el){const r=el.getBoundingClientRect(),nav=$('.nav').offsetHeight;return clamp((nav-r.top)/(el.offsetHeight-(innerHeight-nav)),0,1)}
+function updateFunnel(){const p=progOf($('#funnel')),step=Math.min(3,Math.floor(p*4.2));if(step!==S.fstep){layoutFunnel(step);funnelCopy(step)}}
+/* heatmap */
+DRAW.heat=f=>{const svg=$('svg',f),tip=$('.tip',f),W=f.clientWidth,H=f.clientHeight,m=S.metric;
+ const rops=[...new Set(RES.map(r=>r.rop))],qs=[...new Set(RES.map(r=>r.q))].sort((a,b)=>a-b);
+ const L=40,T=4,B=34,cw=(W-L)/qs.length,ch=(H-T-B)/rops.length,qual=RES.filter(r=>r.qualifies),lo=Math.min(...qual.map(r=>r[m])),hi=Math.max(...qual.map(r=>r[m]));
+ const col=v=>{const t=(v-lo)/(hi-lo||1);const a=[246,219,226],b=[140,29,59];return `rgb(${a.map((x,i)=>Math.round(x+(b[i]-x)*t)).join(',')})`};
+ const fm=v=>m==='mean_total_cost'?money0(v):m==='mean_stockout_days'?v.toFixed(2):v.toFixed(0);
+ $('#lgLo').textContent=fm(lo);$('#lgHi').textContent=fm(hi);
+ let s='';rops.forEach((r,i)=>s+=`<text x="${L-8}" y="${T+i*ch+ch/2+4}" text-anchor="end">${r}</text>`);
+ qs.forEach((q,j)=>{if(W>520||j%2===0)s+=`<text x="${L+j*cw+cw/2}" y="${H-B+16}" text-anchor="middle">${q}</text>`});
+ s+=`<text x="${L+(W-L)/2}" y="${H-4}" text-anchor="middle" style="font-weight:600">order quantity →</text>`;
+ RES.forEach((r,k)=>{const x=L+qs.indexOf(r.q)*cw,y=T+rops.indexOf(r.rop)*ch;s+=`<rect data-k="${k}" x="${x+1}" y="${y+1}" width="${cw-2}" height="${ch-2}" rx="2" fill="${r.qualifies?col(r[m]):'url(#hatch)'}" style="cursor:pointer"/>`;
+  if(S.pick===r)s+=`<rect x="${x-1}" y="${y-1}" width="${cw+2}" height="${ch+2}" rx="3" fill="none" stroke="#2B1520" stroke-width="2.5" pointer-events="none"/>`;
+  if(r===BEST&&cw>30)s+=`<text x="${x+cw/2}" y="${y+ch/2+4}" text-anchor="middle" pointer-events="none" style="fill:#2B1520;font-weight:700">★</text>`});
+ svg.innerHTML=s;
+ svg.onpointermove=e=>{const k=e.target.dataset.k;if(k==null){tip.classList.remove('on');return}const r=RES[k];
+  tip.innerHTML=`<b>ROP ${r.rop}, Q ${r.q}</b> · ${r.qualifies?'qualifies':'fails'}<br>${r.passes}/100 runs within limit<br>stock ${r.mean_avg_inventory.toFixed(1)} · stockouts ${r.mean_stockout_days.toFixed(2)} · ${money0(r.mean_total_cost)}`;
+  tip.style.left=clamp(+e.target.getAttribute('x')+cw/2,110,W-110)+'px';tip.style.top=e.target.getAttribute('y')+'px';tip.classList.add('on')};
+ svg.onpointerleave=()=>tip.classList.remove('on');
+ svg.onclick=e=>{const k=e.target.dataset.k;if(k!=null){S.pick=RES[k];pickCard();DRAW.heat(f)}}};
+function pickCard(){const r=S.pick,rank=RES.filter(x=>x.qualifies).sort((a,b)=>a.mean_avg_inventory-b.mean_avg_inventory||a.mean_stockout_days-b.mean_stockout_days||a.rop-b.rop||a.q-b.q).indexOf(r);
+ $('#pick').innerHTML=`<div class="kick">${r===BEST?'★ The winner':r.qualifies?`Qualifies · ranked ${rank+1} of ${RES.filter(x=>x.qualifies).length} by stock`:'Fails the stockout rule'}</div><h3>Reorder at ${r.rop}, order ${r.q}</h3>
+ <div class="spec" style="margin-top:14px">${[['runs within 3 stockout days',`${r.passes} / 100`],['average stock held',r.mean_avg_inventory.toFixed(2)],['mean stockout days',r.mean_stockout_days.toFixed(2)],['worst run',r.worst+' days'],['mean total cost',money(r.mean_total_cost)],['core 90 days',`${r.core_stockout_days} stockouts · ${r.core_orders_placed} orders · ${money(r.core_total_cost)}`]].map(([a,b])=>`<div class="r"><span>${a}</span><b>${b}</b></div>`).join('')}</div>
+ <button class="btn" style="margin-top:16px" id="playPick">▶ Play it in the store</button>`;
+ $('#playPick').onclick=()=>{S.mode='rop';S.rop=r.rop;S.q=r.q;S.set='core';location.hash='#store';rerun()}}
+/* limit */
+let LIM=[];
+function buildLimit(){LIM=[0,1,2,3,4,5].map(l=>{const rq=requalify(RES,l);return{l,n:rq.filter(r=>r.qualifies).length,b:chooseBest(rq)}});S.lstep=-1}
+function updateLimit(){const p=progOf($('#limitS')),l=Math.min(5,Math.floor(p*6));if(l===S.lstep)return;S.lstep=l;const o=LIM[l],b=o.b,th=D.threshold[l];
+ $('#lmWord').textContent=`${l} day${l===1?'':'s'}`;if(GL.ok){H.limit.b.setLabel(`ROP ${b.rop} · Q ${b.q}`);H.limit.b.tiltZ=(18-l*7)*Math.PI/180;H.limit.b.setLevel(b.mean_avg_inventory/120)}$('#lmBottle').innerHTML=bottle({label:`ROP ${b.rop} · Q ${b.q}`});$('#lmBottle').style.transform=`translate(-50%,-50%) rotate(${-18+l*7}deg)`;
+ const csvOK=+th.qualifying_policies===o.n&&+th.winner_rop===b.rop&&+th.winner_q===b.q;
+ $('#lmCopy').innerHTML=[`Allow no stockout days at all and only ${o.n} policies pass. The winner must carry a bigger buffer: reorder at ${b.rop}.`,`From 1 to 3 allowed days the winner holds steady at 110 / 50. That stability is why 3 days is a safe choice: the answer doesn't hinge on the exact number.`,'Still 110 / 50: loosening the limit admits more policies, but none leaner that passes.',`The report's rule. ${o.n} policies pass and 110 / 50 holds the least stock while keeping every one of its 100 runs within the limit.`,`Allow 4 days and a leaner policy, ${b.rop} / ${b.q}, sneaks in. It saves about 9 units of stock but averages ${b.mean_stockout_days.toFixed(2)} stockout days, and its worst run had ${b.worst}.`,`At 5 days nothing changes from 4. The trade-off is clear: a few units less stock for far more turned-away customers.`][l]+(csvOK?' <span style="color:var(--mut)">(matches threshold_check.csv)</span>':'');
+ $('#lmSpec').innerHTML=specHTML('Limit '+l+(l===3?' · the report':''),[['policies that qualify',o.n],['winner',`${b.rop} / ${b.q}`],['average stock',b.mean_avg_inventory.toFixed(2)],['mean stockout days',b.mean_stockout_days.toFixed(2)],['worst run',b.worst+' days'],['mean total cost',money(b.mean_total_cost)]]);
+ $('#lmDots').innerHTML=LIM.map(x=>`<span style="display:inline-block;padding:2px 9px;border-radius:999px;margin-right:4px;${x.l===l?'background:#2B1520;color:#fff':'border:1px solid #cdb6a2'}">${x.l}</span>`).join('')}
+
+/* ---------- office ---------- */
+const FILES=['reorder_simulation.py','tests/test_simulation.py','tests/test_demand.py','tests/test_search.py','tests/test_run.py','design/pseudocode.md','README.md','pytest.ini'];
+const KW=/^(def|return|for|in|if|else|elif|import|from|as|not|and|or|raise|with|try|except|finally|while|lambda|None|True|False|class|is|pass|assert|yield|break|continue|global)$/;
+function hlPy(src){let doc=null;return src.split('\n').map(line=>{let out='',i=0;
+ if(doc){const e=line.indexOf(doc);if(e<0)return `<span class="s">${esc(line)}</span>`;out+=`<span class="s">${esc(line.slice(0,e+3))}</span>`;i=e+3;doc=null}
+ const re=/(#.*$)|("""|''')|(f?"(?:[^"\\]|\\.)*"|f?'(?:[^'\\]|\\.)*')|([A-Za-z_]\w*)|(\d+(?:\.\d+)?)/g;re.lastIndex=i;let m,last=i;
+ while((m=re.exec(line))){out+=esc(line.slice(last,m.index));
+  if(m[1])out+=`<span class="c">${esc(m[1])}</span>`;
+  else if(m[2]){const e=line.indexOf(m[2],m.index+3);if(e<0){doc=m[2];out+=`<span class="s">${esc(line.slice(m.index))}</span>`;last=line.length;break}out+=`<span class="s">${esc(line.slice(m.index,e+3))}</span>`;re.lastIndex=e+3;last=e+3;continue}
+  else if(m[3])out+=`<span class="s">${esc(m[3])}</span>`;
+  else if(m[4])out+=KW.test(m[4])?`<span class="k">${m[4]}</span>`:/^(def|class)$/.test(line.slice(0,m.index).trim().split(' ').pop())?`<span class="f">${m[4]}</span>`:m[4];
+  else out+=`<span class="n">${m[5]}</span>`;last=re.lastIndex}
+ return out+esc(line.slice(last))})}
+function showFile(name){const src=C[name],lines=name.endsWith('.py')?hlPy(src):src.split('\n').map(esc);
+ $('#viewer').innerHTML=lines.map((l,i)=>`<span class="ln" id="L${i+1}"><i>${i+1}</i>${l}</span>`).join('');
+ $('#fname').textContent=`${name} · ${src.replace(/\n$/,'').split('\n').length} lines`;$('#flink').href=REPO+name;
+ $$('#files button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.f===name))}
+function officeInit(){$('#files').innerHTML=FILES.map(f=>`<button data-f="${f}">${f}</button>`).join('');$$('#files button').forEach(b=>b.onclick=()=>showFile(b.dataset.f));showFile(FILES[0]);
+ const commits=C.__log__.trim().split('\n'),last=commits[commits.length-1].split('|');
+ $('#ofSpec').innerHTML=specHTML('In the repo',[['reorder_simulation.py',C['reorder_simulation.py'].split('\n').length-1+' lines'],['test files','4'],['tests','102'],['commits',commits.length],['latest commit',esc(last[0])]]);
+ $('#ofBottle').innerHTML=bottle({label:'102 TESTS'});
+ const t=C.__pytest__.split('\n');$('#term').innerHTML=t.filter(l=>!l.includes('::')&&!/^=+ \d+ passed/.test(l)&&!l.startsWith('rootdir')&&!l.startsWith('cachedir')).slice(0,4).map(esc).join('\n')+'\n<span style="color:#8f7480">Press Run tests</span>';
+ renderChecks(null);miniInit()}
+function runTests(){const btn=$('#runTests'),term=$('#term'),bar=$('#tProg'),lines=C.__pytest__.split('\n').filter(l=>!l.startsWith('rootdir')&&!l.startsWith('cachedir'));btn.disabled=true;term.innerHTML='';let i=0;const total=lines.length;
+ const tick=()=>{const chunk=lines.slice(i,i+5);chunk.forEach(l=>{term.insertAdjacentHTML('beforeend',(l.includes('PASSED')?esc(l).replace('PASSED','<span class="ok">PASSED</span>'):/passed in/.test(l)?`<span class="ok" style="font-weight:600">${esc(l)}</span>`:esc(l))+'\n')});
+  i+=5;term.scrollTop=term.scrollHeight;bar.style.width=Math.min(100,i/total*100)+'%';if(i<total)setTimeout(tick,30);else{btn.disabled=false;$('#ofWord').textContent='102 passed';renderChecks(liveChecks())}};tick()}
+function liveChecks(){const out=[],core=D.demand.core.demand;
+ const res=policyGrid().map(([r,q])=>evaluatePolicy(r,q,core,D.samples)),ok=compareCSV(res),b=chooseBest(res),nq=res.filter(r=>r.qualifies).length;
+ out.push([ok===167,`All 167 policies match results.csv`,`${ok} / 167 rows identical, 8 figures each, after rounding to 2 places`]);
+ out.push([b.rop===110&&b.q===50&&nq===97,`Winner is 110 / 50 with 97 qualifying`,`found ${b.rop} / ${b.q}, ${nq} qualifying`]);
+ const sc={Core:[core,5],'Promotion spike':[D.demand.promo.demand,5],'High variability':[D.demand.highvar.demand,5],'Trend (+40%)':[D.demand.trend.demand,5],'Variable lead times':[core,D.leadTimes]};let sm=0;
+ D.scenarios.forEach(row=>{const [d,l]=sc[row.scenario];const r=row.policy.startsWith('Winner')?simulate(d,110,50,120,l):row.policy.startsWith('Cheap')?simulate(d,100,275,120,l):simulateWeekly(d,125,120,l);
+  if(r.stockout_days==+row.stockout_days&&r2(r.avg_inventory)==+row.avg_inventory&&r.orders_placed==+row.orders&&r2(r.total_cost)==+row.total_cost&&r.max_on_hand==+row.max_on_hand)sm++});
+ out.push([sm===15,`Scenario tests match scenarios.csv`,`${sm} / 15 scenario-and-policy runs identical`]);
+ let tm=0;D.threshold.forEach((th,l)=>{const rq=requalify(res,l),w=chooseBest(rq);if(rq.filter(r=>r.qualifies).length==+th.qualifying_policies&&w.rop==+th.winner_rop&&w.q==+th.winner_q&&r2(w.mean_total_cost)==+th.mean_total_cost)tm++});
+ out.push([tm===6,`Stockout-limit check matches threshold_check.csv`,`${tm} / 6 limits (0 to 5 days) identical`]);
+ const m=simulate(D.mini.map(x=>x[2]),40,80,60,2);out.push([m.stockout_days===0&&m.orders_placed===4&&m.total_end===605&&r2(m.total_cost)===264.2,`Mini_Test trace matches Appendix B`,`${m.stockout_days} stockout days, ${m.orders_placed} orders, end-stock sum ${m.total_end}, ${money(m.total_cost)}`]);
+ const mx=Math.max(...policyGrid().map(([r,q])=>simulate(core,r,q).max_on_hand));out.push([mx<=400,`No tested policy breaks the 400-unit storage limit on the core data`,`most stock ever held: ${mx}`]);
+ return out}
+function renderChecks(list){$('#checks').innerHTML=`<div style="font-weight:600;font-size:14px">Live checks in your browser</div>`+(list||[['','All 167 policies match results.csv'],['','Winner is 110 / 50 with 97 qualifying'],['','Scenario tests match scenarios.csv'],['','Stockout-limit check matches threshold_check.csv'],['','Mini_Test trace matches Appendix B'],['','No tested policy breaks the 400-unit storage limit']]).map(([ok,a,b])=>`<div class="check ${ok===''?'':ok?'ok':'bad'}"><i>${ok===''?'·':ok?'✓':'✕'}</i><div>${esc(a)}${b?`<small>${esc(b)}</small>`:''}</div></div>`).join('')}
+/* mini test */
+let MT,ms=0,mplay=0,MC;
+function miniInit(){MT=simulate(D.mini.map(x=>x[2]),40,80,60,2,true);const src=C['reorder_simulation.py'].split('\n');
+ const a=src.findIndex(l=>l.includes('for day in range(1, n + 1):')),z=src.findIndex((l,i)=>i>a&&l.includes('orders_placed += 1'));
+ MC={a,lines:src.slice(a,z+1),hl:src.slice(0,z+1)};const ph=k=>src.findIndex(l=>l.includes(k));
+ MC.ranges={morning:[ph('# Morning:'),ph('# Daytime:')-2],daytime:[ph('# Daytime:'),ph('# Evening:')-2],evening:[ph('# Evening:'),z]};
+ MC.html=hlPy(src.slice(0,z+1).join('\n'));miniRender()}
+function miniRender(){const day=Math.floor(ms/3),ph=['morning','daytime','evening'][ms%3],t=MT.days[day],prevEnd=day?MT.days[day-1].end:60;
+ const [ra,rb]=MC.ranges[ph];
+ $('#mCode').innerHTML=MC.html.slice(MC.a).map((l,i)=>{const n=MC.a+i;return `<span class="ln${n>=ra&&n<=rb?' hl':''}"><i>${n+1}</i>${l}</span>`}).join('');
+ const onHandNow=ph==='morning'?prevEnd+t.arrived:t.end,pipe=ph==='evening'?t.pipeline:(day?MT.days[day-1].pipeline:[]).filter(p=>!(ph!=='morning'||true)||p[0]!==day+0||ph==='morning'?p[0]!==t.day:true);
+ const onWay=(ph==='evening'?t.pipeline:(day?MT.days[day-1].pipeline:[]).filter(p=>p[0]!==t.day)).reduce((s,p)=>s+p[1],0);
+ const words={morning:t.arrived?`Morning: ${t.arrived} arrive, so ${prevEnd+t.arrived} on hand.`:`Morning: nothing due today. ${prevEnd} on hand.`,
+  daytime:`Daytime: ${t.demand} wanted, ${t.sold} sold${t.unmet?`, ${t.unmet} lost`:''}. ${t.end} left.`,
+  evening:t.ordered?`Evening: position ${t.position} ≤ 40, so order 80, arriving day ${t.arrives}.`:`Evening: position ${t.position} > 40, no order.`};
+ $('#mState').innerHTML=`<div style="grid-column:1/-1;background:none;padding:0"><b style="font-size:22px">Day ${t.day} · ${D.mini[day][1]}</b><span style="font-size:14px;color:var(--ink)">${words[ph]}</span></div>`+[[onHandNow,'on hand'],[onWay,'on the way'],[ph==='evening'?t.position:'–','position'],[money(ph==='evening'?t.cost:(day?MT.days[day-1].cost:0)),'cost so far']].map(([a,b])=>`<div><b>${a}</b><span>${b}</span></div>`).join('');
+ const done=d=>d<day||(d===day&&ph==='evening');
+ $('#mTable').innerHTML=`<thead><tr><th>Day</th><th>Demand</th><th>Delivered</th><th>Available</th><th>Sold</th><th>Unmet</th><th>End</th><th>Position</th><th>Order</th></tr></thead><tbody>`+MT.days.map((x,i)=>{const show=done(i)||(i===day);const part=i===day&&!done(i);
+  const c=v=>show&&(!part||ph!=='morning'||v.m)?v.v:'';return `<tr class="${i===day?'cur':''}${i>day?' fut':''}"><td>${x.day} ${D.mini[i][1]}</td><td>${x.demand}</td><td>${show?x.arrived||'–':''}</td><td>${show?x.start:''}</td><td>${show&&(done(i)||ph!=='morning')?x.sold:''}</td><td>${show&&(done(i)||ph!=='morning')?x.unmet:''}</td><td>${show&&(done(i)||ph!=='morning')?x.end:''}</td><td>${done(i)?x.position:''}</td><td>${done(i)?(x.ordered?`80 → day ${x.arrives}`:'–'):''}</td></tr>`}).join('')+`</tbody><tfoot><tr><td>Total</td><td>${MT.days.reduce((s,x)=>s+x.demand,0)}</td><td></td><td></td><td>${ms===41?MT.days.reduce((s,x)=>s+x.sold,0):''}</td><td>${ms===41?MT.stockout_days:''}</td><td>${ms===41?MT.total_end:''}</td><td></td><td>${ms===41?MT.orders_placed+' orders · '+money(MT.total_cost):''}</td></tr></tfoot>`;
+ $('#mPrev').disabled=ms===0;$('#mNext').disabled=ms===41}
+
+/* ---------- story ---------- */
+const SCN=[
+ {k:'core',name:'Core',bg:'#F6DCE2',d:()=>D.demand.core.demand,l:5,doodle:'flowers',line:'The course data, as planned. All three policies get through 90 days with no stockouts.'},
+ {k:'promo',name:'Promotion spike',bg:'#F7D9CF',d:()=>D.demand.promo.demand,l:5,doodle:'spike',line:'A 7-day promotion pushes demand up sharply. 50-unit orders can\'t refill fast enough.'},
+ {k:'highvar',name:'High variability',bg:'#DEDAF0',d:()=>D.demand.highvar.demand,l:5,doodle:'waves',line:'Same average, much wilder days. A small buffer gets caught out by a run of busy days.'},
+ {k:'trend',name:'Upward trend',bg:'#E9DDEF',d:()=>D.demand.trend.demand,l:5,doodle:'arrow',line:'Demand climbs about 40% over the quarter. Frequent small orders keep pace with it.'},
+ {k:'lead',name:'Variable lead times',bg:'#F2E6D9',d:()=>D.demand.core.demand,l:'lead',doodle:'clock',line:'Deliveries take 3 to 8 days instead of 5. A policy tuned to a fixed wait is exposed.'}];
+const DOODLE={flowers:'<use href="#flower" x="30" y="40" width="60" height="60"/><use href="#flower" x="300" y="300" width="50" height="50"/><use href="#flower" x="280" y="60" width="36" height="36"/>',
+ spike:'<path d="M20 300L90 290L120 120L150 310L190 296L220 160L250 300L380 290" fill="none" stroke="#2B1520" stroke-width="1.6" stroke-linejoin="round"/><text x="300" y="100" style="font:900 64px Archivo,sans-serif;fill:#2B1520;opacity:.85">%</text>',
+ waves:'<path d="M10 90q30-40 60 0t60 0t60 0t60 0t60 0t60 0M10 320q30-40 60 0t60 0t60 0t60 0t60 0t60 0M30 200q25-30 50 0t50 0" fill="none" stroke="#2B1520" stroke-width="1.5"/>',
+ arrow:'<path d="M30 340C120 320 220 240 340 70M340 70l-34 6M340 70l-4 34" fill="none" stroke="#2B1520" stroke-width="1.8" stroke-linecap="round"/>',
+ clock:'<circle cx="320" cy="90" r="44" fill="none" stroke="#2B1520" stroke-width="1.6"/><path d="M320 90V60M320 90l22 12" stroke="#2B1520" stroke-width="1.6" stroke-linecap="round"/><path d="M40 320q20-30 40 0t40 0" fill="none" stroke="#2B1520" stroke-width="1.4"/><use href="#flower" x="50" y="60" width="40" height="40"/>'};
+const PARTS=[['Whole problem','when should the shop reorder?'],['Policy search','167 (ROP, Q) pairs × 100 runs'],['One policy run','90 days, one result each'],['One day','10 steps, morning to evening']];
+function storyInit(){const sc=SCN.map(s=>{const lt=s.l==='lead'?D.leadTimes:5,d=s.d(),w=simulate(d,110,50,120,lt),c=simulate(d,100,275,120,lt),k=simulateWeekly(d,125,120,lt);return{...s,dd:d,w,c,k}});
+ S.scn=sc;const W=BEST;
+ const secs=[
+ {bg:'#F6DCE2',word:'When?',wc:'var(--crim)',pose:{x:55,y:52,r:-14,s:1,lv:120/150},copy:`<div class="kick">1 · Problem framing</div><p class="lead">Surfside Supply Co. sells one insulated bottle. Order too late and customers walk out empty-handed; order too much and the stockroom fills up. When should it reorder, and how many?</p><p>I tested 167 reorder policies over the course's 90 days of demand and 100 more random 90-day samples, and set my own rule: at most 3 stockout days in 90.</p>`,
+  spec:specHTML('The setting',[['demand','13 to 26 a day, busiest Saturday'],['delivery time','5 days'],['storage limit','400 units'],['smallest order','50 units'],['holding cost','$0.04 per unit per day'],['each order','$60'],['each lost sale','$18']])},
+ {tall:1,bg:'#E7D5ED',word:'Break it down.',wc:'var(--plum)',pose:{x:52,y:52,r:0,s:.95},copy:`<div class="kick">2 · Decomposition</div><p class="lead">The whole problem looked hard. Broken into layers, it becomes one simple day, repeated.</p><p>Each layer only needs the one below it: the search runs policies, a policy runs days, and a day is ten small steps.</p>`,
+  spec:specHTML('Inputs → outputs',[['whole problem','data, costs, my rule → best policy'],['policy search','demand samples, 167 policies → results'],['one run','demand, ROP, Q → stockouts, stock, cost'],['one day','morning stock, orders due → end stock, new order']])},
+ {bg:'#F2E6D9',word:'Two numbers.',wc:'var(--dark)',pose:{x:56,y:50,r:16,s:.95,label:'ROP 110 · Q 50'},copy:`<div class="kick">3 · Abstraction</div><p class="lead">A whole reorder policy comes down to two numbers: the reorder point and the order quantity.</p><p>Each day is just its demand; the shop is just stock on hand and orders on the way. That is enough to test 167 policies on identical demand.</p>`,
+  spec:specHTML('Kept · left out',[['kept','daily demand and its weekday pattern'],['kept','stock on hand + on order'],['kept','lead time, minimum order, storage limit'],['left out','individual customers'],['left out','timing within the day'],['left out','price, other products']])},
+ {bg:'#F1CBD4',word:'One day.',wc:'var(--crim)',pose:{x:54,y:52,r:-8,s:1,lv:'loop'},copy:`<div class="kick">4 · Algorithm</div><p class="lead">Every policy runs the same loop, 90 times. Scroll here and the bottle drains through a week of real core demand, refilling as deliveries land.</p>`,
+  spec:specHTML('A day, in order',[['morning','orders due today arrive'],['daytime','sell what stock allows; the rest is lost'],['evening','position = on hand + on order'],['if ≤ reorder point','order Q, due in 5 days'],['then','next day, to day 90']])},
+ ...sc.map((s,i)=>({bg:s.bg,word:`${s.w.stockout_days} day${s.w.stockout_days===1?'':'s'}`,wc:'var(--crim)',doodle:s.doodle,pose:{x:55,y:52,r:-8-Math.min(30,s.w.stockout_days*3),s:.95,lv:s.w.avg_inventory/120},scn:i,
+  copy:`<div class="kick">5 · Stress test ${i+1} of 5 · ${esc(s.name)}</div><p class="lead">${esc(s.line)}</p><p>Big number: stockout days for my winner, 110 / 50. The bottle tips further the worse it does, and its fill shows average stock.</p><div class="dem" data-draw="dem" data-s="${i}"><svg></svg></div>`,
+  spec:specHTML(s.name,[['Winner 110 / 50',`${s.w.stockout_days} days <span class="${s.w.stockout_days<=3?'yes':'no'}">${s.w.stockout_days<=3?'✓':'✕'}</span>`],['Cheapest 100 / 275',`${s.c.stockout_days} days <span class="${s.c.stockout_days<=3?'yes':'no'}">${s.c.stockout_days<=3?'✓':'✕'}</span>`],['Weekly 125',`${s.k.stockout_days} days <span class="${s.k.stockout_days<=3?'yes':'no'}">${s.k.stockout_days<=3?'✓':'✕'}</span>`],['winner avg stock',s.w.avg_inventory.toFixed(1)],['winner cost',money(s.w.total_cost)]])})),
+ {bg:'#3A1424',dark:1,word:'Your call.',wc:'#F1B8C6',pose:{x:55,y:50,r:0,s:.85,lv:1},copy:`<div class="kick" style="color:#cfb2bd">6 · Critical and ethical evaluation</div><p class="lead">No policy passed every scenario. Choosing one means choosing who bears the risk.</p><p>The 3-day limit is my judgement, not the data's: a looser limit saves a few units of stock and turns more customers away. The demand is synthetic, so the result is a starting point to check against real sales. Claude helped write code and drafts; I set the rules, checked the numbers and own the recommendation.</p>`,
+  spec:`<div style="color:#f6e7ec">${specHTML('The record',[['automated tests','102 passing'],['problems found by edge-case testing','23'],['logged AI interactions','26'],['commits','30'],['recommendation','reorder at 110, order 50']])}</div>`}];
+ S.secs=secs;
+ $('#secs').innerHTML=secs.map((s,i)=>{const inner=`<div class="word w" style="color:${s.wc}">${esc(s.word)}</div>${s.doodle?`<svg class="doodle" viewBox="0 0 400 400" aria-hidden="true">${DOODLE[s.doodle]}</svg>`:''}<div class="copy">${s.copy}</div><div class="spec" style="color:${s.dark?'#f6e7ec':'var(--dark)'}">${s.spec}</div><div class="num"><span>${String(i+1).padStart(2,'0')} / ${String(secs.length).padStart(2,'0')}</span><span>${i<secs.length-1?'keep scrolling ↓':'the end'}</span></div>`;
+  return s.tall?`<section class="sec tall" data-i="${i}" style="background:${s.bg};height:calc(260svh)"><div class="stick">${inner}</div></section>`:`<section class="sec${s.dark?' dark':''}" data-i="${i}" style="background:${s.bg}">${inner}</section>`}).join('');
+ $$('#secs .dem').forEach(e=>ro.observe(e));S.sidx=-1}
+DRAW.dem=f=>{const s=S.scn[f.dataset.s],svg=$('svg',f),W=f.clientWidth,H=f.clientHeight,d=s.dd,mx=Math.max(...d),bw=W/90;
+ const ev=s.k==='promo'?D.demand.promo.event:null;
+ svg.innerHTML=d.map((v,i)=>{const t=s.w.days?null:null;const h=v/mx*(H-18);return `<rect x="${i*bw}" y="${H-16-h}" width="${Math.max(1,bw-1)}" height="${h}" fill="${ev&&ev[i]?'#8C1D3B':'#2B1520'}" opacity="${ev&&ev[i]?1:.35}"/>`}).join('')+`<text x="0" y="${H-2}">Day 1</text><text x="${W}" y="${H-2}" text-anchor="end">Day 90 · daily demand, peak ${mx}</text>`};
+function updateStory(){const secs=$$('#secs .sec');if(!secs.length)return;const mid=innerHeight*.5;let idx=0;secs.forEach((s,i)=>{if(s.getBoundingClientRect().top<=mid)idx=i});
+ const s=S.secs[idx],el=secs[idx],p=s.pose,pin=$('#pinB'),phone=innerWidth<760;
+ let split=0,lv=p.lv;
+ if(s.tall){const r=el.getBoundingClientRect(),nav=$('.nav').offsetHeight,pr=clamp((nav-r.top)/(el.offsetHeight-(innerHeight-nav)),0,1);split=pr<.12?0:pr<.55?(pr-.12)/.43:pr<.82?1:Math.max(0,1-(pr-.82)/.14)}
+ if(lv==='loop'){const r=el.getBoundingClientRect(),pr=clamp(1-(r.bottom-innerHeight*.3)/(el.offsetHeight),0,1),day=Math.min(13,Math.floor(pr*14));const run=S.loopRun||(S.loopRun=simulate(D.demand.core.demand,110,50,120,5));lv=run.daily_end_stock[day]/120}
+ const key=idx+'|'+split.toFixed(2)+'|'+(lv==null?'':(+lv).toFixed(2));
+ if(GL.ok&&SG){SG.pose={x:(p.x+(s.tall?-8:0))/100,y:p.y/100+(s.tall?.16*split:0),r:-p.r*Math.PI/180,s:p.s*(s.tall?1-.38*split:1)};SG.b.explode=split;SG.b.setLevel(lv==null?.62:+lv);const lb=p.label||'SB-750';SG.b.setLabel(lb,lb==='SB-750'?'SURFSIDE SUPPLY CO.':'SURFSIDE SUPPLY CO.');return}
+ if(key!==S.skey){S.skey=key;pin.innerHTML=bottle({level:lv==null?null:lv,label:p.label||'SURFSIDE · SB-750',split,labels:s.tall?PARTS:null})}
+ const x=phone?(s.tall?62:80):p.x+(s.tall?-6:0),y=phone?(s.tall?60:24):p.y,sc=phone?(s.tall?.85:.48):p.s;
+ pin.style.left=x+'%';pin.style.top=y+'%';pin.style.transform=`translate(-50%,-50%) rotate(${p.r}deg) scale(${sc})`;
+ pin.parentElement.style.opacity=s.dark&&phone?.0:1}
+
+/* landscape copy + fallback legend */
+function legend(){const m=S.metric,q=RES.filter(r=>r.qualifies),lo=Math.min(...q.map(r=>r[m])),hi=Math.max(...q.map(r=>r[m]));const fm=v=>m==='mean_total_cost'?money0(v):m==='mean_stockout_days'?v.toFixed(2):v.toFixed(0);$('#lgLo').textContent=fm(lo);$('#lgHi').textContent=fm(hi)}
+function updateLand(){const p=progOf($('#landS'));if(GL.ok&&LD)LD.p=p;const ph=p<.3?0:p<.5?1:2;if(ph===S.lph)return;S.lph=ph;const nm={mean_avg_inventory:'average stock',mean_stockout_days:'mean stockout days',mean_total_cost:'mean total cost'}[S.metric];
+ $('#landP').textContent=[`Seen from above, it's a map of all 167 policies: reorder point down the side, order quantity across. Colour shows ${nm}; clear glass marks the ${RES.filter(r=>!r.qualifies).length} that fail the stockout rule.`,
+  `Tilt it and each policy rises into a column as tall as its ${nm}. The low ground near the front-left corner is where lean policies live, and most of it is clear glass: too lean to keep the shelf stocked.`,
+  `Pulled apart into contour layers, like a topographic model. The winner, ★ 110 / 50, is the lowest coloured column: the least stock among policies that pass.`][ph];
+ $('#landBtn').textContent=p>.6?'Put it back together':'Take it apart'}
+function fitWords(){$$('#secs .word').forEach(el=>{el.style.fontSize='';const avail=el.clientWidth,rg=document.createRange();rg.selectNodeContents(el);const w=rg.getBoundingClientRect().width,fs=parseFloat(getComputedStyle(el).fontSize);if(w>avail*.98)el.style.fontSize=(fs*avail*.96/w)+'px'})}
+/* ---------- 3D liquid glass (three.js r147) ---------- */
+const GL={ok:false};const STAGES=[];let FONT=null;const TG=new Map();
+const COL={crim:'#8C1D3B',rose:'#A94A60',plum:'#7A3A78',dark:'#3A1424'};
+function glSupported(){try{const c=document.createElement('canvas');return !!(window.THREE&&THREE.TextGeometry&&(c.getContext('webgl2')||c.getContext('webgl')))}catch(e){return false}}
+function makeEnv(r){const s=new THREE.Scene();s.background=new THREE.Color('#d9b9c6');
+ const strip=(w,h,c,x,y,z)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide}));m.position.set(x,y,z);m.lookAt(0,0,0);s.add(m)};
+ strip(1.6,16,new THREE.Color(3,3,3),-6,1,3);strip(1,16,new THREE.Color(2.4,2.4,2.5),6.5,0,1.5);
+ strip(3,14,new THREE.Color(.06,.02,.04),-6.5,0,-1);strip(3,14,new THREE.Color(.08,.03,.06),7,0,-2);strip(2,14,new THREE.Color(.1,.03,.06),0,0,7);
+ strip(3,12,new THREE.Color(1.8,.5,.9),-3,0,-7);strip(3,12,new THREE.Color(.9,.4,1.3),4,0,-6);
+ strip(12,3,new THREE.Color(2.2,2.1,2.2),0,7,0);strip(14,14,new THREE.Color(.16,.06,.11),0,-7,0);
+ const pm=new THREE.PMREMGenerator(r),t=pm.fromScene(s,0.02).texture;pm.dispose();return t}
+function Stage(host,{fov=24,z=2,first=false}={}){const cv=document.createElement('canvas');cv.className='glc';cv.style.zIndex=z;first?host.prepend(cv):host.append(cv);
+ const r=new THREE.WebGLRenderer({canvas:cv,alpha:true,antialias:true,powerPreference:'high-performance'});
+ r.setPixelRatio(Math.min(devicePixelRatio||1,2));r.outputEncoding=THREE.sRGBEncoding;r.toneMapping=THREE.NoToneMapping;r.setClearColor(0x000000,0);
+ const scene=new THREE.Scene();scene.environment=makeEnv(r);const cam=new THREE.PerspectiveCamera(fov,1,.1,200);cam.position.set(0,0,10);
+ const key=new THREE.DirectionalLight(0xffffff,1.3);key.position.set(-3,5,6);scene.add(key,new THREE.AmbientLight(0xffffff,.3));
+ const st={cv,r,scene,cam,fov,W:1,H:1,wpp:1,visible:false,onFrame:null,words:[]};
+ st.resize=()=>{const W=cv.clientWidth,H=cv.clientHeight;if(!W||!H)return;st.W=W;st.H=H;r.setSize(W,H,false);cam.aspect=W/H;cam.updateProjectionMatrix();st.wpp=2*cam.position.length()*Math.tan(fov*Math.PI/360)/H};
+ st.px=(x,y)=>new THREE.Vector3((x-st.W/2)*st.wpp,-(y-st.H/2)*st.wpp,0);
+ st.rel=el=>{const a=el.getBoundingClientRect(),b=cv.getBoundingClientRect();return{x:a.left-b.left,y:a.top-b.top,w:a.width,h:a.height}};
+ new ResizeObserver(st.resize).observe(cv);new IntersectionObserver(es=>{st.visible=es[0].isIntersecting}).observe(cv);
+ STAGES.push(st);return st}
+/* glass materials, shared across stages */
+const MAT={};
+function mats(){if(MAT.shell)return MAT;
+ MAT.shell=new THREE.MeshPhysicalMaterial({color:'#fff3f6',roughness:.03,metalness:0,transparent:true,opacity:.2,clearcoat:1,clearcoatRoughness:.03,iridescence:1,iridescenceIOR:1.32,iridescenceThicknessRange:[180,620],envMapIntensity:1.5,specularIntensity:1,depthWrite:false});
+ MAT.shellB=MAT.shell.clone();MAT.shellB.side=THREE.BackSide;MAT.shellB.opacity=.16;
+ MAT.liquid=new THREE.MeshPhysicalMaterial({color:'#741331',roughness:.1,metalness:0,clearcoat:1,clearcoatRoughness:.05,iridescence:.25,iridescenceIOR:1.25,iridescenceThicknessRange:[200,500],transparent:true,opacity:.92,envMapIntensity:.45,depthWrite:false,side:THREE.DoubleSide});
+ MAT.surface=MAT.liquid.clone();MAT.surface.color=new THREE.Color('#b8405f');MAT.surface.opacity=.9;
+ MAT.chrome=new THREE.MeshStandardMaterial({color:'#f2ecef',metalness:1,roughness:.1,envMapIntensity:1.2});
+ MAT.rim=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+  vertexShader:'varying vec3 vN;varying vec3 vV;void main(){vec4 mv=modelViewMatrix*vec4(position,1.);vN=normalize(normalMatrix*normal);vV=normalize(-mv.xyz);gl_Position=projectionMatrix*mv;}',
+  fragmentShader:'varying vec3 vN;varying vec3 vV;void main(){float f=1.-abs(dot(normalize(vN),normalize(vV)));float r=pow(f,2.4);vec3 c=mix(vec3(1.,.82,.9),vec3(.86,.7,1.),smoothstep(.5,1.,f));gl_FragColor=vec4(c*r*.95,r);}'});
+ MAT.edge=new THREE.ShaderMaterial({transparent:true,depthWrite:false,
+  vertexShader:'varying vec3 vN;varying vec3 vV;void main(){vec4 mv=modelViewMatrix*vec4(position,1.);vN=normalize(normalMatrix*normal);vV=normalize(-mv.xyz);gl_Position=projectionMatrix*mv;}',
+  fragmentShader:'varying vec3 vN;varying vec3 vV;void main(){float f=1.-abs(dot(normalize(vN),normalize(vV)));float r=smoothstep(.86,1.,f);gl_FragColor=vec4(.33,.08,.18,r*.42);}'});
+ MAT.text={};return MAT}
+function textMat(tint){if(MAT.text[tint])return MAT.text[tint];
+ const m=new THREE.MeshPhysicalMaterial({color:tint,roughness:.08,metalness:0,clearcoat:1,clearcoatRoughness:.04,iridescence:.7,iridescenceIOR:1.3,iridescenceThicknessRange:[150,560],transparent:true,opacity:.92,envMapIntensity:.95,specularIntensity:1});
+ return MAT.text[tint]=m}
+function textGeo(str){if(!TG.has(str)){const g=new THREE.TextGeometry(str,{font:FONT,size:1,height:.24,curveSegments:5,bevelEnabled:true,bevelThickness:.075,bevelSize:.034,bevelSegments:3});
+ g.computeBoundingBox();const b=g.boundingBox;g.translate(-(b.min.x+b.max.x)/2,-(b.min.y+b.max.y)/2,-(b.min.z+b.max.z)/2);g.computeBoundingBox();g.computeVertexNormals();TG.set(str,g)}return TG.get(str)}
+const FRINGE_A=new (window.THREE?THREE.MeshBasicMaterial:Object)(window.THREE?{color:'#ff5c93',transparent:true,opacity:.32,depthWrite:false}:{});
+const FRINGE_B=new (window.THREE?THREE.MeshBasicMaterial:Object)(window.THREE?{color:'#8a4fc0',transparent:true,opacity:.3,depthWrite:false}:{});
+/* a glass word that tracks a DOM element's text box */
+function GlassWord(st,el,tint){const g=new THREE.Group(),a=new THREE.Mesh(undefined,FRINGE_A),b=new THREE.Mesh(undefined,FRINGE_B),m=new THREE.Mesh(undefined,textMat(tint));
+ a.renderOrder=0;b.renderOrder=0;m.renderOrder=1;g.add(a,b,m);st.scene.add(g);let cur='';
+ const w={g,el,set(str){if(str===cur)return;cur=str;const geo=textGeo(str);a.geometry=b.geometry=m.geometry=geo},
+  place(){const t=el.textContent.trim();if(!t){g.visible=false;return}w.set(t);const rg=document.createRange();rg.selectNodeContents(el);const a1=rg.getBoundingClientRect(),c=st.cv.getBoundingClientRect();
+   const x=a1.left-c.left,y=a1.top-c.top;if(y>st.H+50||y+a1.height<-50){g.visible=false;return}g.visible=true;
+   const bw=m.geometry.boundingBox.max.x-m.geometry.boundingBox.min.x,s=a1.width*st.wpp/bw;g.scale.setScalar(s);g.position.copy(st.px(x+a1.width/2,y+a1.height*.52));g.position.z=-.6;
+   const off=.022;a.position.set(-off,0,-.06);b.position.set(off,0,-.06);
+   g.rotation.y=Math.sin(performance.now()/2600)*.05;g.rotation.x=-.04}};
+ st.words.push(w);return w}
+/* the SB-750 glass bottle */
+const R=.19,NECK=.092;
+function bottleProfile(){const p=[[0,0],[R-.05,0],[R-.018,.006],[R-.004,.03],[R,.07],[R,.70],[R-.006,.745],[R-.03,.79],[R-.07,.818],[NECK+.012,.832],[NECK,.84],[NECK,.905]];return p.map(([x,y])=>new THREE.Vector2(x,y))}
+function labelTex(main,sub){const c=document.createElement('canvas');c.width=1024;c.height=300;const x=c.getContext('2d');
+ x.fillStyle='rgba(255,255,255,0)';x.fillRect(0,0,1024,300);x.textAlign='center';x.fillStyle='#7a1534';
+ x.font='800 104px Archivo, Inter, sans-serif';x.fillText(main,512,150);x.font='600 40px Inter, sans-serif';x.fillStyle='#8C1D3B';x.fillText(sub,512,230);
+ const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;t.anisotropy=4;return t}
+function Bottle(st){const M=mats(),root=new THREE.Group(),body=new THREE.Group();root.add(body);st.scene.add(root);
+ const prof=bottleProfile(),shellG=new THREE.LatheGeometry(prof,72);
+ const shellF=new THREE.Mesh(shellG,M.shell),shellB=new THREE.Mesh(shellG,M.shellB);shellF.renderOrder=6;shellB.renderOrder=3;
+ const rim=new THREE.Mesh(shellG,M.rim),edge=new THREE.Mesh(shellG,M.edge);rim.renderOrder=8;edge.renderOrder=8;
+ const shell=new THREE.Group();shell.add(shellB,shellF,rim,edge);
+ const capP=[[0,.9],[.1,.9],[.112,.906],[.116,.92],[.116,.985],[.11,.998],[.098,1.003],[0,1.003]].map(([x,y])=>new THREE.Vector2(x,y));
+ const cap=new THREE.Mesh(new THREE.LatheGeometry(capP,64),M.chrome);cap.renderOrder=7;
+ for(let i=0;i<9;i++){const r=new THREE.Mesh(new THREE.TorusGeometry(.1165,.0022,6,64),M.chrome);r.rotation.x=Math.PI/2;r.position.y=.925+i*.007;cap.add(r)}
+ const liquid=new THREE.Mesh(new THREE.BufferGeometry(),M.liquid);liquid.renderOrder=4;
+ const surfG=new THREE.CircleGeometry(R-.013,64);surfG.rotateX(-Math.PI/2);const surf=new THREE.Mesh(surfG,M.surface);surf.renderOrder=5;
+ const liq=new THREE.Group();liq.add(liquid,surf);
+ let lab=null,labMain='',labSub='';
+ const labG=new THREE.CylinderGeometry(R+.003,R+.003,.2,64,1,true,-.78,1.56);
+ const label=new THREE.Mesh(labG,new THREE.MeshBasicMaterial({transparent:true,depthWrite:false}));label.position.y=.42;label.renderOrder=6;
+ const collar=new THREE.Mesh(new THREE.CylinderGeometry(NECK+.012,NECK+.012,.022,48),M.chrome);collar.position.y=.872;collar.renderOrder=7;
+ body.add(liq,shell,label,cap,collar);
+ const s={root,body,parts:{cap,collar,shell,liq},level:.6,shown:-1,target:.6,slosh:0,phase:0,spin:0,vel:0,drag:false,explode:0,idle:.18,tiltZ:-.24,
+  setLabel(a,b='SURFSIDE SUPPLY CO.'){if(a===labMain&&b===labSub)return;labMain=a;labSub=b;if(lab)lab.dispose();lab=labelTex(a,b);label.material.map=lab;label.material.needsUpdate=true},
+  setLevel(l){l=Math.max(0,Math.min(1,l));if(Math.abs(l-s.target)>.003)s.slosh=Math.min(1,s.slosh+Math.min(.8,Math.abs(l-s.target)*4)+.12);s.target=l},
+  buildLiquid(l){const y0=.016,top=y0+l*.70,ri=R-.013,pts=[[0,y0],[ri-.04,y0],[ri-.012,y0+.012],[ri,y0+.04],[ri,Math.max(y0+.041,top)]].map(([x,y])=>new THREE.Vector2(x,y));
+   liquid.geometry.dispose();liquid.geometry=new THREE.LatheGeometry(pts,64);surf.position.y=Math.max(y0+.041,top);liq.visible=l>.01},
+  place(x,y,hPx,rotZ){const v=st.px(x,y);root.position.set(v.x,v.y,0);const sc=hPx*st.wpp;root.scale.setScalar(sc);s.tiltZ=rotZ},
+  update(dt,t){s.level+=(s.target-s.level)*Math.min(1,dt*5);if(Math.abs(s.level-s.shown)>.002){s.buildLiquid(s.level);s.shown=s.level}
+   s.slosh*=Math.pow(.25,dt);s.phase+=dt*7;surf.rotation.z=Math.sin(s.phase)*.09*s.slosh;surf.rotation.x=Math.cos(s.phase*.8)*.06*s.slosh;
+   if(!s.drag){s.vel*=Math.pow(.15,dt);s.spin+=(s.idle+s.vel)*dt}
+   body.rotation.y=s.spin;root.rotation.z+= (s.tiltZ-root.rotation.z)*Math.min(1,dt*4);root.rotation.x=.12;
+   const e=s.explode;cap.position.y=e*.52;collar.position.y=.872+e*.28;label.position.y=.42;liq.position.y=-e*.44;shell.position.y=0;
+   body.position.y=-.5-e*.03}};
+ /* drag to turn */
+ const cv=st.cv;let lx=0;cv.addEventListener('pointerdown',e=>{if(!s.drag&&st.bottleHit&&!st.bottleHit(e))return;s.drag=true;lx=e.clientX;cv.setPointerCapture(e.pointerId)});
+ cv.addEventListener('pointermove',e=>{if(!s.drag)return;const d=(e.clientX-lx)*.012;s.spin+=d;s.vel=d/0.016;lx=e.clientX});
+ const up=()=>{s.drag=false};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+ s.setLabel('SB-750');s.buildLiquid(.6);return s}
+/* a hero = canvas over a stage, a bottle placed on a .scene box, and glass words */
+function Hero(host,sceneEl,wordEls,tint,opts={}){const st=Stage(host);const b=Bottle(st);wordEls.forEach(e=>GlassWord(st,e,tint));
+ st.bottleHit=()=>true;
+ st.onFrame=(dt,t)=>{const r=st.rel(sceneEl);b.place(r.x+r.w/2,r.y+r.h*.5,r.h*(opts.h||.86),b.tiltZ);b.update(dt,t);st.words.forEach(w=>w.place())};
+ return{st,b}}
+let H={};
+function glInit(){if(!glSupported()||!FONT)return;try{
+ THREE.ColorManagement&&(THREE.ColorManagement.legacyMode=true);
+ H.store=Hero($('#storeStage'),$('#stScene'),[$('#stWord')],COL.crim);
+ H.search=Hero($('#v-search .hero').parentElement,$('#v-search .scene'),[$('#v-search .word')],COL.plum);H.search.b.setLabel('ROP 110 · Q 50');H.search.b.setLevel(.48);H.search.b.tiltZ=-.17;
+ H.limit=Hero($('#limitS .stage'),$('#limitS .scene'),[$('#lmWord')],COL.crim);
+ H.office=Hero($('#v-office .hero').parentElement,$('#v-office .scene'),[$('#ofWord')],COL.dark,{h:.95});H.office.b.setLabel('102 TESTS','python -m pytest');H.office.b.setLevel(.9);H.office.b.tiltZ=.1;
+ storyGL();landInit();
+ document.body.classList.add('gl');GL.ok=true;
+ let last=performance.now();const loop=n=>{const dt=Math.min(.05,(n-last)/1000);last=n;
+  for(const st of STAGES){if(!st.visible||!st.cv.offsetParent||!st.W)continue;if(st.W<2)st.resize();st.onFrame&&st.onFrame(dt,n/1000);st.r.render(st.scene,st.cam)}requestAnimationFrame(loop)};requestAnimationFrame(loop);
+ }catch(e){console.error('GL off',e);document.body.classList.remove('gl');GL.ok=false}}
+/* story: one pinned canvas for the bottle and every section's glass word */
+let SG=null;
+function storyGL(){const pin=$('.pin'),st=Stage(pin,{z:1,first:true});st.cv.style.pointerEvents='auto';const b=Bottle(st);
+ $$('#secs .sec').forEach((sec,i)=>{const s=S.secs[i];GlassWord(st,$('.word',sec),s.dark?'#F1B8C6':s.wc.includes('plum')?COL.plum:s.wc.includes('dark')?COL.dark:COL.crim)});
+ const labs=PARTS.map(p=>{const d=document.createElement('div');d.className='xl';d.innerHTML=`<b>${esc(p[0])}</b><span>${esc(p[1])}</span>`;pin.appendChild(d);return d});
+ SG={st,b,labs,pose:{x:.55,y:.5,r:-.2,s:1}};st.bottleHit=()=>true;
+ st.onFrame=(dt,t)=>{const P=SG.pose;b.tiltZ=P.r;b.place(st.W*P.x,st.H*P.y,st.H*.66*P.s,P.r);b.update(dt,t);st.words.forEach(w=>w.place());
+  const e=b.explode,show=e>.08;const parts=[b.parts.cap,b.parts.collar,b.parts.shell,b.parts.liq];
+  const cen=[[0,.95,0],[0,0,0],[0,.55,0],[0,.2,0]],sc=b.root.scale.x/st.wpp;
+  labs.forEach((d,i)=>{d.style.opacity=show?Math.min(1,(e-.08)*2.5):0;if(!show)return;const v=new THREE.Vector3(...cen[i]);parts[i].localToWorld(v);v.project(st.cam);
+   const sx=(v.x+1)/2*st.W+R*sc+26,sy=(1-v.y)/2*st.H;d.style.transform=`translate(${sx}px,${sy}px) translateY(-50%)`})}}
+/* exploded policy landscape */
+let LD=null;
+function landInit(){const fig=$('#landFig'),st=Stage(fig,{fov:32,z:1,first:true});st.cv.style.cursor='grab';
+ const rops=[...new Set(RES.map(r=>r.rop))],qs=[...new Set(RES.map(r=>r.q))].sort((a,b)=>a-b),NR=rops.length,NC=qs.length;
+ const slab=new THREE.BoxGeometry(.84,1,.84);slab.translate(0,.5,0);
+ const qMat=new THREE.MeshPhysicalMaterial({roughness:.22,metalness:0,clearcoat:1,clearcoatRoughness:.1,iridescence:.4,iridescenceIOR:1.3,envMapIntensity:.7});
+ const fMat=new THREE.MeshPhysicalMaterial({color:'#e9d6de',roughness:.05,transparent:true,opacity:.55,clearcoat:1,iridescence:1,iridescenceIOR:1.3,envMapIntensity:2.2,depthWrite:false});
+ const base=new THREE.Mesh(new THREE.BoxGeometry(NC+1.2,.3,NR+1.2),new THREE.MeshPhysicalMaterial({color:'#fbf1f2',roughness:.4,clearcoat:.6,envMapIntensity:1}));base.position.y=-.15;st.scene.add(base);
+ const LEV=8;let q=null,f=null,map=[];const grp=new THREE.Group();st.scene.add(grp);
+ const marker=new THREE.Mesh(new THREE.SphereGeometry(.42,32,16),new THREE.MeshPhysicalMaterial({color:'#8C1D3B',roughness:.05,clearcoat:1,iridescence:.6,envMapIntensity:1}));st.scene.add(marker);
+ const stem=new THREE.Mesh(new THREE.CylinderGeometry(.04,.04,1,8),new THREE.MeshBasicMaterial({color:'#2B1520'}));st.scene.add(stem);
+ const cx=c=>c-(NC-1)/2,cz=r=>r-(NR-1)/2;
+ function build(){if(q){grp.remove(q,f);q.dispose&&q.dispose();f.dispose&&f.dispose()}const m=S.metric,vals=RES.map(r=>r[m]),mx=Math.max(...vals);
+  const items=[];RES.forEach((r,i)=>{const h=r[m]/mx*LEV,n=Math.max(1,Math.ceil(h-1e-9));for(let k=0;k<n;k++)items.push({i,k,top:Math.min(1,h-k)||1,q:r.qualifies})});
+  const qi=items.filter(x=>x.q),fi=items.filter(x=>!x.q);q=new THREE.InstancedMesh(slab,qMat,qi.length);f=new THREE.InstancedMesh(slab,fMat,fi.length);f.renderOrder=2;
+  const c0=new THREE.Color('#f3b9c8'),c1=new THREE.Color('#7a1534'),tmp=new THREE.Color(),qv=RES.filter(r=>r.qualifies).map(r=>r[m]),lo=Math.min(...qv),hi=Math.max(...qv);
+  qi.forEach((x,j)=>{tmp.copy(c0).lerp(c1,(RES[x.i][m]-lo)/(hi-lo||1));tmp.offsetHSL(0,0,(x.k%2)*.035);q.setColorAt(j,tmp)});q.instanceColor.needsUpdate=true;
+  map=[qi,fi];grp.add(q,f);LD.items=[qi,fi];LD.meshes=[q,f]}
+ const lbl=document.createElement('div');lbl.className='pinlab';fig.appendChild(lbl);
+ const axes=$('.axes',fig);
+ axes.innerHTML=rops.map(r=>`<span data-r="${r}">${r}</span>`).join('')+qs.map(v=>`<span data-q="${v}">${v}</span>`).join('')+'<span class="ax" data-ax="r">reorder point</span><span class="ax" data-ax="q">order quantity</span>';
+ LD={st,p:0,theta:-.55,dt:0,build,items:null,meshes:null};build();
+ const dummy=new THREE.Object3D(),ray=new THREE.Raycaster(),mouse=new THREE.Vector2();let hover=-1,drag=false,lx=0,moved=0;
+ const tip=$('#landTip');
+ st.cv.addEventListener('pointerdown',e=>{drag=true;moved=0;lx=e.clientX;st.cv.setPointerCapture(e.pointerId);st.cv.style.cursor='grabbing'});
+ st.cv.addEventListener('pointerup',e=>{drag=false;st.cv.style.cursor='grab';if(moved<4&&hover>=0){S.pick=RES[hover];pickCard()}});
+ st.cv.addEventListener('pointermove',e=>{const b=st.cv.getBoundingClientRect();if(drag){LD.theta-=(e.clientX-lx)*.008;moved+=Math.abs(e.clientX-lx);lx=e.clientX}
+  mouse.set((e.clientX-b.left)/b.width*2-1,-(e.clientY-b.top)/b.height*2+1);ray.setFromCamera(mouse,st.cam);let hit=null;
+  for(let k=0;k<2;k++){const h=ray.intersectObject(LD.meshes[k]);if(h.length&&(!hit||h[0].distance<hit.d))hit={d:h[0].distance,i:LD.items[k][h[0].instanceId].i}}
+  hover=hit?hit.i:-1;if(hover>=0&&!drag){const r=RES[hover];tip.innerHTML=`<b>ROP ${r.rop}, Q ${r.q}</b> · ${r.qualifies?'qualifies':'fails'}<br>${r.passes}/100 runs within limit<br>stock ${r.mean_avg_inventory.toFixed(1)} · stockouts ${r.mean_stockout_days.toFixed(2)} · ${money0(r.mean_total_cost)}`;tip.style.left=(e.clientX-b.left)+'px';tip.style.top=(e.clientY-b.top)+'px';tip.classList.add('on')}else tip.classList.remove('on')});
+ st.cv.addEventListener('pointerleave',()=>tip.classList.remove('on'));
+ st.onFrame=(dt,t)=>{const p=LD.p,flat=clamp(p/.35,0,1),ex=clamp((p-.45)/.4,0,1),ease=x=>x*x*(3-2*x),F=ease(flat),E=ease(ex);
+  if(!drag)LD.theta+=dt*.05*F;
+  const fit=Math.max(NR+2,(NC+2)*st.H/st.W)/(2*Math.tan(16*Math.PI/180)),phi=.02+F*.9,rad=fit*(1.05-F*.05),th=LD.theta*F+(1-F)*0;st.cam.position.set(Math.sin(th)*Math.sin(phi)*rad,Math.cos(phi)*rad,Math.cos(th)*Math.sin(phi)*rad);st.cam.lookAt(0,1.2*F,0);
+  const hs=.06+.94*F,gap=E*1.1;
+  [0,1].forEach(k=>{const its=LD.items[k],m=LD.meshes[k];its.forEach((x,j)=>{const r=RES[x.i];dummy.position.set(cx(qs.indexOf(r.q)),(x.k*(1+gap))*hs,cz(rops.indexOf(r.rop)));dummy.scale.set(1,Math.max(.02,x.top*hs),1);
+   if(x.i===hover){dummy.scale.x=dummy.scale.z=1.08}dummy.updateMatrix();m.setMatrixAt(j,dummy.matrix)});m.instanceMatrix.needsUpdate=true});
+  const bi=RES.indexOf(BEST),bh=BEST[S.metric]/Math.max(...RES.map(r=>r[S.metric]))*LEV;const topY=bh*(1+gap*.9)*hs+.05;marker.position.set(cx(qs.indexOf(BEST.q)),topY+1.6+.8*F,cz(rops.indexOf(BEST.rop)));stem.position.set(marker.position.x,(topY+marker.position.y)/2,marker.position.z);stem.scale.y=marker.position.y-topY;
+  const proj=v=>{const w=v.clone().project(st.cam);return[(w.x+1)/2*st.W,(1-w.y)/2*st.H]};
+  const [mx2,my2]=proj(marker.position);lbl.style.transform=`translate(${mx2}px,${my2}px)`;lbl.innerHTML=`<b>★ ${BEST.rop} / ${BEST.q}</b><span>the winner</span>`;
+  $$('span',axes).forEach(sp=>{let v;if(sp.dataset.r)v=new THREE.Vector3(-(NC+1)/2-.2,0,cz(rops.indexOf(+sp.dataset.r)));else if(sp.dataset.q)v=new THREE.Vector3(cx(qs.indexOf(+sp.dataset.q)),0,(NR+1)/2+.3);
+   else v=sp.dataset.ax==='r'?new THREE.Vector3(-(NC+1)/2-1.6,0,0):new THREE.Vector3(0,0,(NR+1)/2+1.4);const [x,y]=proj(v);sp.style.transform=`translate(${x}px,${y}px) translate(-50%,-50%)`;
+   if(sp.dataset.q)sp.style.opacity=qs.indexOf(+sp.dataset.q)%2&&st.W<700?0:1})}}
+
+/* ---------- scroll + events ---------- */
+let raf=0;function onScroll(){if(raf)return;raf=requestAnimationFrame(()=>{raf=0;if(!D)return;
+ if(S.view==='store')updateStore();else if(S.view==='search'){updateFunnel();updateLimit();updateLand()}else if(S.view==='story')updateStory()})}
+addEventListener('scroll',onScroll,{passive:true});addEventListener('resize',()=>{S.fstep=-1;S.skey='';drawAll();fitWords();onScroll()});
+function wire(){
+ $('#rop').oninput=e=>{S.rop=+e.target.value;rerun()};$('#qty').oninput=e=>{if(S.mode==='weekly')S.wq=+e.target.value;else S.q=+e.target.value;rerun()};
+ $('#sample').oninput=e=>{S.sample=+e.target.value;rerun()};
+ $$('#sets .chip').forEach(b=>b.onclick=()=>{S.set=b.dataset.set;rerun()});
+ $$('[data-preset]').forEach(b=>b.onclick=()=>{const p=b.dataset.preset;if(p==='weekly'){S.mode='weekly';S.wq=125}else{S.mode='rop';[S.rop,S.q]=p.split(',').map(Number)}rerun()});
+ $('#stPlay').onclick=playDays;$('#stPanelBtn').onclick=()=>$('#panel').scrollIntoView({behavior:'smooth'});
+ $$('#metric .chip').forEach(b=>b.onclick=()=>{S.metric=b.dataset.m;$$('#metric .chip').forEach(x=>x.setAttribute('aria-pressed',x===b));legend();S.lph=-1;updateLand();if(GL.ok&&LD)LD.build();else DRAW.heat($('#hmFig'))});
+ $('#landBtn').onclick=()=>{const el=$('#landS'),nav=$('.nav').offsetHeight,top=el.getBoundingClientRect().top+scrollY-nav,len=el.offsetHeight-(innerHeight-nav);window.scrollTo({top:top+(progOf(el)>.6?0:.9)*len,behavior:'smooth'})};$('#metric .chip').setAttribute('aria-pressed',true);
+ $('#runSearch').onclick=runSearchAnimated;$('#runTests').onclick=runTests;
+ $('#mNext').onclick=()=>{ms=Math.min(41,ms+1);miniRender()};$('#mPrev').onclick=()=>{ms=Math.max(0,ms-1);miniRender()};$('#mReset').onclick=()=>{mplay++;ms=0;miniRender()};
+ $('#mPlay').onclick=()=>{const id=++mplay;const go=()=>{if(id!==mplay||ms>=41)return;ms++;miniRender();setTimeout(go,450)};go()};
+ $$('[data-draw]').forEach(f=>ro.observe(f));ro.observe($('#stLine'));ro.observe($('#field'));
+ new ResizeObserver(()=>{S.fstep=-1;if(S.view==='search')updateFunnel()}).observe($('#field'))}
+
+Promise.all([fetch('data.json').then(r=>r.json()),fetch('code.json').then(r=>r.json()),fetch('glass-font.json').then(r=>r.json()).catch(()=>null)]).then(([d,c,fj])=>{D=d;C=c;try{if(fj&&window.THREE&&THREE.Font)FONT=new THREE.Font(fj)}catch(e){}
+ RES=policyGrid().map(([r,q])=>evaluatePolicy(r,q,D.demand.core.demand,D.samples));BEST=chooseBest(RES);S.pick=BEST;
+ $('#srStatus').innerHTML=`Computed in your browser on load: <b>${compareCSV(RES)} / 167</b> rows match <code>results/results.csv</code>.`;
+ wire();searchHero();buildFunnel();buildLimit();pickCard();officeInit();storyInit();rerun();
+ $('#load').hidden=true;route();fitWords();legend();
+ const go=()=>{glInit();S.day=-1;S.lstep=-1;S.skey='';onScroll()};document.fonts&&document.fonts.ready?document.fonts.ready.then(go):go()}).catch(e=>{$('#load').textContent='Could not load the data files.';console.error(e)});
+}
+</script>
+
+</html>

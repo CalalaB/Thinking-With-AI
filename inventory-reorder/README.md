@@ -12,6 +12,8 @@ A retailer wants to know when to reorder a product to avoid both stockouts and o
 | `design/` | Pseudocode or flowchart, written **before** any code |
 | `data/` | The simulated 90-day demand series, and how it was generated |
 | `results/` | Simulation output: stockout days and average inventory for each policy; `validation/` holds the baseline and scenario comparisons, charts, and `threshold_check.csv` (the winner under stockout limits of 0 to 5 days) |
+| `interactive-site/` | Surfside Reorder Lab, an interactive companion page built on these results ([live version](https://claude.ai/artifact/RMmtRmbRyxbMLjpLvzeU3X)) |
+| `Skills Assignment 3 - Calala Beckers.pdf` | The submitted report, with the assessment cover sheet |
 | `ai-collaboration-log.md` | Every meaningful AI use, logged as the work happens |
 | `reorder_simulation.py` | The prototype: simulation, demand data, grid search and winner rule in one script |
 | `tests/` | 102 pytest tests (edge cases with hand traces, invalid inputs, an end-to-end run) |
